@@ -587,6 +587,7 @@ function renderSignIn(step = 'email', email = '') {
         const r = await api('verifyCode', { email, code: f.code.value.trim() });
         if (!r.ok) { msg.textContent = 'That code didn\'t work. Check the email and try again.'; btn.disabled = false; return; }
         state.token = r.token; state.name = r.name || ''; store.set('token', r.token); store.set('name', state.name);
+        document.activeElement?.blur?.();   // the code box must not count as "typing" once signed in
         await load(r.boot);
       }
     } catch (err) { msg.textContent = 'Something went wrong. Check your connection and try again.'; btn.disabled = false; }
@@ -653,7 +654,7 @@ function showApp(quiet) {
   setHome();
   buildTabs();
   flushOutbox();
-  if (quiet && (location.hash.slice(1) || 'today') === 'today' && document.activeElement?.closest?.('#app')) return; // don't wipe typing
+  if (quiet && !app.querySelector('.signin') && (location.hash.slice(1) || 'today') === 'today' && document.activeElement?.closest?.('#app')) return; // don't wipe typing
   route();
   maybeTour();
 }
@@ -745,7 +746,7 @@ function showCoach() {
   $('#cAs')?.addEventListener('click', () => { state.asClient = true; showCoach(); if (location.hash !== '#today') location.hash = 'today'; else route(); });
   $('#cExit')?.addEventListener('click', () => { state.asClient = false; history.replaceState(null, '', location.pathname + location.search); showCoach(); });
   if (state.asClient) buildTabs(); else buildCoachTabs();
-  if (document.activeElement?.closest?.('#app') && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return; // don't wipe typing
+  if (!app.querySelector('.signin') && document.activeElement?.closest?.('#app') && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return; // don't wipe typing
   route();
 }
 function renderNotes() {
@@ -1703,7 +1704,7 @@ function demoApi(action, body) {
   const logs = store.get(lk, []);
   switch (action) {
     case 'requestCode': return { ok: true };
-    case 'verifyCode': return body.code === '123456' ? { ok: true, token: 'demo', name: demoIsCoach() ? 'Izzy' : who } : { ok: false };
+    case 'verifyCode': return body.code === '123456' ? { ok: true, token: 'demo', name: demoIsCoach() ? 'Izzy' : who, boot: demoApi('boot', {}) } : { ok: false };
     case 'signOut': return { ok: true };
     case 'program': return { ok: true, name: who, coach: 'Izzy', phone: '', program: demoProgram(who), swaps: DEMO_SWAPS, reminder: store.get('demo:rem:' + who, null),
       features: { swaps: true, ratings: true, replies: true, reminders: true } };
