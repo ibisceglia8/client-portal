@@ -576,7 +576,7 @@ function renderSignIn(step = 'email', email = '') {
         const r = await api('verifyCode', { email, code: f.code.value.trim() });
         if (!r.ok) { msg.textContent = 'That code didn\'t work. Check the email and try again.'; btn.disabled = false; return; }
         state.token = r.token; state.name = r.name || ''; store.set('token', r.token); store.set('name', state.name);
-        await load();
+        await load(r.boot);
       }
     } catch (err) { msg.textContent = 'Something went wrong. Check your connection and try again.'; btn.disabled = false; }
   });
@@ -599,20 +599,36 @@ document.addEventListener('visibilitychange', () => {
   if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return;
   load();
 });
-async function load() {
+function applyClientData(p, logs) {
+  state.program = p.program; state.phone = p.phone || ''; state.coach = p.coach || 'Izzy'; state.name = p.name || state.name;
+  state.logs = withOutbox(logs || []);
+  state.swaps = p.swaps || []; state.features = p.features || {}; state.reminder = p.reminder || null;
+  saveCache();
+}
+// boot: the first screen's data, sent back with the sign-in or asked for in one request
+async function load(boot) {
   lastLoad = Date.now();
+  if (boot?.isCoach) { store.del('cache'); store.set('coach', true); return loadCoach(boot); }
   if (state.coachMode || store.get('coach', false)) return loadCoach();
-  const cached = store.get('cache', null);
+  let cached = store.get('cache', null);
   if (cached) { Object.assign(state, cached); showApp(); }
-  else app.innerHTML = '<div class="loading"><span class="dot-pulse"></span></div>';
+  else {
+    app.innerHTML = '<div class="loading"><span class="dot-pulse"></span></div>';
+    try { if (!boot) { const b = await api('boot'); if (b.ok) boot = b; } } catch (err) { if (err.message === 'signed_out') return; }
+    if (boot?.isCoach) { store.set('coach', true); return loadCoach(boot); }
+    if (boot?.ok && boot.program) {
+      applyClientData(boot, boot.logs); showApp();
+      if (!boot.cached) return;
+      cached = true;   // shown from the script's saved copy: read the sheet once more in the background
+    }
+  }
   try {
     const [p, l] = await Promise.all([api('program'), api('logs')]);
     if (!p.ok) throw new Error(p.error);
     if (p.isCoach) { store.del('cache'); store.set('coach', true); return loadCoach(p); }
-    state.program = p.program; state.phone = p.phone || ''; state.coach = p.coach || 'Izzy'; state.name = p.name || state.name;
-    state.logs = withOutbox(l.ok ? l.logs : []);
-    state.swaps = p.swaps || []; state.features = p.features || {}; state.reminder = p.reminder || null;
-    saveCache();
+    const before = JSON.stringify([state.program, state.logs]);
+    applyClientData(p, l.ok ? l.logs : []);
+    if (cached && before === JSON.stringify([state.program, state.logs])) return;   // nothing changed: leave the screen alone
     showApp(!!cached);
   } catch (err) {
     if (err.message === 'signed_out') return;
@@ -641,12 +657,14 @@ async function loadCoach(p) {
       const saved = store.get('coach:clients', null), last = store.get('coach:client', '');
       if (!state.program && saved && cacheGet(last)) { state.clients = saved; openClient(last).catch(() => {}); }
       else if (!state.program) app.innerHTML = '<div class="loading"><span class="dot-pulse"></span></div>';
-      p = await api('clients');
+      p = await api('boot', { client: last });
+      if (!p.ok && p.error === 'unknown action') p = await api('clients');   // older script
     }
     if (!p || !p.isCoach) { store.del('coach'); state.coachMode = false; return load(); } // a client's sign-in
     if (!p.ok) throw new Error(p.error);
     state.clients = p.clients || []; store.set('coach:clients', state.clients);
-    const want = state.client || store.get('coach:client', '');
+    if (p.first?.program) cachePut(p.first.email, { program: p.first.program, logs: p.first.logs || [], name: p.first.name || '', coach: p.first.coach || 'Izzy', swaps: p.first.swaps || [], features: p.first.features || {} });
+    const want = state.client || p.first?.email || store.get('coach:client', '');
     const pick = state.clients.find(c => c.email === want) || state.clients[0];
     if (!pick) { $('#who').hidden = false; $('#textIzzy').hidden = true; app.innerHTML = '<p class="muted">No active clients yet. Add them to the Clients tab of your Client App sheet.</p>'; return; }
     await openClient(pick.email);
@@ -1448,7 +1466,7 @@ function showTour() {
   draw();
 }
 function maybeTour() {
-  if (state.coachMode || store.get('tour', 0) || !state.program) return;
+  if (state.coachMode || store.get('tour', 0) || !state.program || !$('#sheet').hidden) return;
   showTour();
 }
 
@@ -1678,6 +1696,10 @@ function demoApi(action, body) {
     case 'signOut': return { ok: true };
     case 'program': return { ok: true, name: who, coach: 'Izzy', phone: '', program: demoProgram(who), swaps: DEMO_SWAPS, reminder: store.get('demo:rem:' + who, null),
       features: { swaps: true, ratings: true, replies: true, reminders: true } };
+    case 'boot': {
+      if (demoIsCoach()) { const cl = Object.keys(demoSet()), f = cl.includes(body.client) ? body.client : cl[0]; store.set('demo:who', COACH_DEMO); return { ok: true, isCoach: true, name: 'Izzy', clients: cl.map(n => ({ name: n, email: n })), first: { ...demoApi('program', { client: f }), logs: store.get('demo:logs:' + f, []), email: f } }; }
+      return { ...demoApi('program', body), logs };
+    }
     case 'setReminder': store.set('demo:rem:' + who, { on: body.on, days: body.days, hour: body.hour }); return { ok: true };
     case 'reply': { const now = new Date().toISOString(); logs.forEach(l => { if (String(l.key).startsWith(body.dayKey + '|')) { l.reply = body.text; l.replyAt = now; } }); store.set(lk, logs); return { ok: true, replyAt: now }; }
     case 'saveCell': { const ed = store.get('demo:cells:' + who, {}); ed[body.tab + '|' + body.r + '|' + body.c] = body.v; store.set('demo:cells:' + who, ed); return { ok: true, t: body.v }; }

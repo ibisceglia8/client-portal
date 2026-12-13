@@ -122,14 +122,13 @@ function route_(req) {
       return { ok: true, isCoach: true, name: cfg_('COACH_NAME'), clients: clientRows_().map(function (c) { return { name: c.name, email: c.email }; }) };
     if (req.action === 'saveDay' || req.action === 'setReminder') return { ok: false, error: 'coach view' };  // only the client does these
     if (req.action === 'reply') return reply_(req);
+    if (req.action === 'boot') return boot_(who, req.client);
     who = findClient_(req.client);
     if (!who) return { ok: false, error: 'no client' };
   }
   switch (req.action) {
-    case 'program':
-      return { ok: true, name: who.name, coach: cfg_('COACH_NAME'), phone: cfg_('IZZY_PHONE'), program: readProgram_(who.sheetId),
-               swaps: swapsFor_(who.email), reminder: reminderFor_(who.email),
-               features: { swaps: true, ratings: true, replies: true, reminders: true } };
+    case 'boot': return boot_(who);
+    case 'program': return clientData_(who, false, false);
     case 'setReminder': return setReminder_(who.email, req);
     case 'logs': return { ok: true, logs: readLogs_(who.email) };
     case 'saveDay': return saveDay_(who.email, req);
@@ -137,6 +136,68 @@ function route_(req) {
     case 'addRecord': return addRecord_(who, req);
   }
   return { ok: false, error: 'unknown action' };
+}
+
+// ---------- what the app needs to open, in one request ----------
+
+function clientData_(who, quick, withLogs) {
+  var pr = program_(who.sheetId, quick);
+  var out = { ok: true, name: who.name, coach: cfg_('COACH_NAME'), phone: cfg_('IZZY_PHONE'), program: pr.program, cached: pr.cached,
+              swaps: swapsFor_(who.email), reminder: reminderFor_(who.email),
+              features: { swaps: true, ratings: true, replies: true, reminders: true } };
+  if (withLogs) out.logs = readLogs_(who.email);
+  return out;
+}
+
+// A client gets their plan and logs. The coach gets the client list plus one client's plan and logs.
+function boot_(who, clientEmail) {
+  if (!who.coach) return clientData_(who, true, true);
+  var list = clientRows_();
+  var out = { ok: true, isCoach: true, name: cfg_('COACH_NAME'), clients: list.map(function (c) { return { name: c.name, email: c.email }; }) };
+  var first = (clientEmail && findClient_(clientEmail)) || list[0];
+  if (first) {
+    try { var d = clientData_(first, true, true); d.email = first.email; out.first = d; } catch (e) {}
+  }
+  return out;
+}
+
+// ---------- speed: each plan is kept ready in the script's cache ----------
+// Reading a program sheet takes Google a few seconds. A copy is kept for up to 6 hours, refreshed
+// every time the sheet is read and every hour by the reminder check. The app shows the copy at once
+// and then reads the sheet again, so your edits still show the next time the app is opened.
+
+function planCacheGet_(sheetId) {
+  try {
+    var cache = CacheService.getScriptCache(), n = Number(cache.get('pc:' + sheetId));
+    if (!n) return null;
+    var keys = []; for (var i = 0; i < n; i++) keys.push('pc:' + sheetId + ':' + i);
+    var parts = cache.getAll(keys), b64 = '';
+    for (i = 0; i < n; i++) { if (!parts[keys[i]]) return null; b64 += parts[keys[i]]; }
+    var blob = Utilities.newBlob(Utilities.base64Decode(b64), 'application/x-gzip');
+    return JSON.parse(Utilities.ungzip(blob).getDataAsString());
+  } catch (e) { return null; }
+}
+
+function planCachePut_(sheetId, program) {
+  try {
+    var gz = Utilities.gzip(Utilities.newBlob(JSON.stringify(program), 'application/json'));
+    var b64 = Utilities.base64Encode(gz.getBytes()), size = 90000, map = {}, n = Math.ceil(b64.length / size);
+    for (var i = 0; i < n; i++) map['pc:' + sheetId + ':' + i] = b64.substr(i * size, size);
+    map['pc:' + sheetId] = String(n);
+    CacheService.getScriptCache().putAll(map, 21600);
+  } catch (e) {}
+}
+
+function program_(sheetId, quick) {
+  if (quick) { var hit = planCacheGet_(sheetId); if (hit) return { program: hit, cached: true }; }
+  var p = readProgram_(sheetId);
+  planCachePut_(sheetId, p);
+  return { program: p, cached: false };
+}
+
+/** Refreshes every active client's saved copy. Runs with the hourly reminder check. */
+function warmPlans() {
+  clientRows_().forEach(function (c) { try { planCachePut_(c.sheetId, readProgram_(c.sheetId)); } catch (e) {} });
 }
 
 // ---------- sign in by emailed code ----------
@@ -206,7 +267,9 @@ function verifyCode_(email, code) {
   var token = Utilities.getUuid() + Utilities.getUuid().replace(/-/g, '');
   PropertiesService.getScriptProperties().setProperty('s:' + token,
     JSON.stringify({ email: c.email, exp: Date.now() + SESSION_DAYS * 864e5 }));
-  return { ok: true, token: token, name: c.name };
+  var out = { ok: true, token: token, name: c.name };
+  try { out.boot = boot_(c); } catch (e) {}   // the first screen comes back with the sign-in: no second wait
+  return out;
 }
 
 function session_(token) {
@@ -389,6 +452,7 @@ function saveCell_(who, req) {
   if (/^[=+@-]/.test(v) && !/^-?\d/.test(v)) v = "'" + v;  // never let typed text become a formula
   var lock = LockService.getScriptLock(); lock.waitLock(10000);
   try { cell.setValue(v); } finally { lock.releaseLock(); }
+  CacheService.getScriptCache().remove('pc:' + who.sheetId);
   return { ok: true, t: cell.getDisplayValue() };
 }
 
@@ -408,6 +472,7 @@ function addRecord_(who, req) {
     sh.insertRowAfter(r);
     sh.getRange(r + 1, c, 1, vals.length).setValues([vals]);
   } finally { lock.releaseLock(); }
+  CacheService.getScriptCache().remove('pc:' + who.sheetId);
   return { ok: true };
 }
 
@@ -578,6 +643,7 @@ function setReminder_(email, req) {
 
 /** Runs every hour (setup turns this on). Emails each client whose reminder time is now. */
 function sendReminders() {
+  try { warmPlans(); } catch (e) {}
   var sh = reminderSheet_();
   if (sh.getLastRow() < 2) return;
   var vals = sh.getRange(2, 1, sh.getLastRow() - 1, 6).getValues();

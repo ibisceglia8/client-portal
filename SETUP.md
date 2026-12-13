@@ -77,6 +77,13 @@ own sheet and their own logs.
 Email limits: a free Gmail account can send about 100 emails a day from a script, which covers
 sign-in codes, replies and reminders for a few dozen clients.
 
+## Speed
+
+Reading a program sheet takes Google a few seconds, so the script keeps a ready copy of each
+client's plan (refreshed whenever the sheet is read, and every hour). Signing in returns the first
+screen in the same request, and the app shows the ready copy at once, then reads the sheet again
+in the background, so your edits still show up the next time a client opens the app.
+
 ## How the portal reads a program sheet
 
 It uses the first tab whose name contains "Workout Tracker" and looks for:
