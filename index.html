@@ -469,7 +469,7 @@ function renderSignIn(step = 'email', email = '') {
 
 function signOutLocal() {
   state.token = null; state.program = null; state.logs = []; state.coachMode = false; state.asClient = false; state.client = null; state.sel = null;
-  store.del('token'); store.del('name'); store.del('cache'); store.del('coach'); store.del('coach:client');
+  store.del('token'); store.del('name'); store.del('cache'); store.del('coach'); store.del('coach:client'); store.del('coach:clients'); Object.keys(localStorage).filter(k => k.startsWith('bpw:cc:')).forEach(k => localStorage.removeItem(k));
   renderSignIn();
 }
 $('#signOut').addEventListener('click', async () => { try { await api('signOut'); } catch {} signOutLocal(); });
@@ -518,31 +518,64 @@ function showApp(quiet) {
 async function loadCoach(p) {
   state.coachMode = true;
   try {
-    if (!p) { if (!state.program) app.innerHTML = '<div class="loading"><span class="dot-pulse"></span></div>'; p = await api('clients'); }
+    if (!p) {
+      // show the last client from this device right away while the client list is checked
+      const saved = store.get('coach:clients', null), last = store.get('coach:client', '');
+      if (!state.program && saved && cacheGet(last)) { state.clients = saved; openClient(last).catch(() => {}); }
+      else if (!state.program) app.innerHTML = '<div class="loading"><span class="dot-pulse"></span></div>';
+      p = await api('clients');
+    }
     if (!p || !p.isCoach) { store.del('coach'); state.coachMode = false; return load(); } // a client's sign-in
     if (!p.ok) throw new Error(p.error);
-    state.clients = p.clients || [];
+    state.clients = p.clients || []; store.set('coach:clients', state.clients);
     const want = state.client || store.get('coach:client', '');
     const pick = state.clients.find(c => c.email === want) || state.clients[0];
     if (!pick) { $('#who').hidden = false; $('#textIzzy').hidden = true; app.innerHTML = '<p class="muted">No active clients yet. Add them to the Clients tab of your Client App sheet.</p>'; return; }
     await openClient(pick.email);
+    prefetchClients();
   } catch (err) {
     if (err.message === 'signed_out') return;
     app.innerHTML = `<div class="loading"><div class="stack" style="text-align:center"><p>Couldn't load your clients.</p><button class="btn" onclick="load()">Try again</button></div></div>`;
   }
 }
+// Each client's plan and notes are kept here, so switching clients is instant.
+// The sheet is still read again on every switch, and the screen updates if anything changed.
+const coachCache = {};
+const cacheGet = e => coachCache[e] || store.get('cc:' + e, null);
+function cachePut(e, d) { coachCache[e] = d; store.set('cc:' + e, d); }
+async function fetchClient(email) {
+  const [p, l] = await Promise.all([api('program', { client: email }), api('logs', { client: email })]);
+  if (!p.ok) throw new Error(p.error);
+  const d = { program: p.program, logs: l.ok ? l.logs : [], name: p.name || '', coach: p.coach || 'Izzy' };
+  cachePut(email, d); return d;
+}
+function applyClient(d) {
+  state.program = d.program; state.logs = d.logs; state.name = d.name; state.coach = d.coach; state.phone = '';
+  if (!state.sel || !state.program.weeks[state.sel.wi]) state.sel = pickDefault();
+}
 async function openClient(email) {
   clearTimeout(measureTimer);
-  const same = state.client === email && state.program;
-  state.client = email; store.set('coach:client', email); if (!same) state.asClient = false;
-  if (!same) { state.program = null; state.logs = []; state.sel = null; state.mSel = null; buildCoachTabs(); app.innerHTML = '<div class="loading"><span class="dot-pulse"></span></div>'; }
-  const [p, l] = await Promise.all([api('program'), api('logs')]);
+  const switching = state.client !== email || !state.program;
+  state.client = email; store.set('coach:client', email);
+  const had = switching ? cacheGet(email) : null;
+  if (switching) {
+    state.asClient = false; state.sel = null; state.mSel = null;
+    if (had) { applyClient(had); showCoach(); }
+    else { state.program = null; state.logs = []; buildCoachTabs(); app.innerHTML = '<div class="loading"><span class="dot-pulse"></span></div>'; }
+  }
+  const d = await fetchClient(email);
   if (state.client !== email) return; // switched again while loading
-  if (!p.ok) throw new Error(p.error);
-  state.program = p.program; state.logs = l.ok ? l.logs : []; state.name = p.name || '';
-  state.coach = p.coach || 'Izzy'; state.phone = '';
-  if (!state.sel) state.sel = pickDefault();
-  showCoach();
+  if (had && JSON.stringify(had.program) === JSON.stringify(d.program) && JSON.stringify(had.logs) === JSON.stringify(d.logs)) return;
+  const y = scrollY; applyClient(d); showCoach(); if (!switching || had) scrollTo(0, y);
+}
+// After the first client shows, quietly load the rest one at a time.
+let prefetched = false;
+async function prefetchClients() {
+  if (prefetched) return; prefetched = true;
+  for (const c of state.clients) {
+    if (c.email === state.client) continue;
+    try { await fetchClient(c.email); } catch {}
+  }
 }
 function clientName() { const c = state.clients.find(c => c.email === state.client); return c ? c.name || c.email : ''; }
 function buildCoachTabs() {
