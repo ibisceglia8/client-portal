@@ -313,6 +313,78 @@ table.grid tbody th{font-weight:500;position:sticky;left:0;background:var(--pape
 .loading{display:grid;place-items:center;min-height:50vh;color:var(--muted)}
 .dot-pulse{display:inline-block;width:.5rem;height:.5rem;border-radius:50%;background:var(--sage);animation:pulse 1s infinite alternate}
 @keyframes pulse{to{opacity:.2}}
+
+/* menu */
+.me-btn{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--paper);color:var(--ink);display:grid;place-items:center;cursor:pointer;padding:0}
+.me-btn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round}
+.me-menu{border-top:1px solid var(--line);background:var(--paper)}
+header.site .me-menu .wrap{display:block;padding-block:0}
+.me-list{display:grid;padding:.3rem 0 .6rem}
+.me-list button{font:inherit;text-align:left;background:none;border:0;border-top:1px solid var(--line);color:var(--ink);padding:.85rem 0;cursor:pointer}
+.me-list button:first-of-type{border-top:0}
+.me-list #signOut{color:var(--muted)}
+.me-who{font-size:.8rem;color:var(--muted);padding:.5rem 0 .2rem}
+.offline-bar{background:var(--sage-soft);color:var(--moss);font-size:.8rem;text-align:center;padding:.35rem 1rem;letter-spacing:.02em}
+
+/* today header */
+.today-bar{display:flex;justify-content:space-between;align-items:center;gap:.8rem;min-height:2rem}
+.today-bar .eyebrow{color:var(--moss);font-weight:600}
+.pick-btn{font:inherit;font-size:.82rem;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:.4rem .85rem;cursor:pointer;display:inline-flex;align-items:center;gap:.45rem;white-space:nowrap}
+.pick-btn::after{content:"";width:.36em;height:.36em;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:translateY(-25%) rotate(45deg)}
+.pick-btn[aria-expanded="true"]::after{transform:translateY(20%) rotate(-135deg)}
+.back-btn{font:inherit;font-size:.8rem;letter-spacing:.14em;text-transform:uppercase;font-weight:600;color:var(--moss);background:none;border:0;padding:.3rem 0;cursor:pointer}
+.pickbox{display:grid;gap:.7rem}
+
+/* small tip cards */
+.tip{display:flex;align-items:center;gap:.8rem;background:var(--sage-soft);border-radius:12px;padding:.7rem .8rem .7rem 1rem;font-size:.9rem}
+.tip p{flex:1;min-width:0;line-height:1.35}
+.tip p b{font-weight:600}
+.tip .btn{flex:none}
+.tip .x{flex:none;background:none;border:0;color:var(--muted);font-size:1.3rem;line-height:1;padding:.2rem .3rem;cursor:pointer}
+
+/* bottom sheet / welcome tour */
+.sheet-bg{position:fixed;inset:0;z-index:50;background:rgba(20,22,19,.45);display:grid;align-items:end;justify-items:center}
+.sheet{background:var(--paper);width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:1.5rem 1.3rem calc(1.3rem + env(safe-area-inset-bottom,0px));display:grid;gap:1rem;max-height:90vh;overflow:auto}
+@media (min-width:560px){.sheet-bg{align-items:center}.sheet{border-radius:18px}}
+.sheet h2{font-size:1.9rem}
+.sheet p{color:var(--muted);line-height:1.55}
+.sheet ol{margin:0;padding-left:1.2rem;display:grid;gap:.6rem}
+.sheet .row2{display:flex;gap:.6rem;justify-content:space-between;align-items:center}
+.tour-art{height:120px;border-radius:12px;background:var(--sage-soft);display:grid;place-items:center;color:var(--moss)}
+.tour-art svg{width:56px;height:56px;stroke:currentColor;fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.dots{display:flex;gap:.4rem}
+.dots i{width:.45rem;height:.45rem;border-radius:50%;background:var(--line)}
+.dots i.on{background:var(--moss)}
+.share-ic{display:inline-block;width:1.1em;height:1.1em;vertical-align:-.15em;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* help */
+.faq details{border-top:1px solid var(--line)}
+.faq details:first-child{border-top:0}
+.faq summary{display:flex;justify-content:space-between;align-items:center;gap:.8rem;padding:.85rem 0;font-weight:500}
+.faq summary::after{content:"";flex:none;width:.4em;height:.4em;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:translateY(-25%) rotate(45deg)}
+.faq details[open] summary::after{transform:translateY(20%) rotate(-135deg)}
+.faq details p{padding:0 0 .9rem;color:var(--muted);font-size:.95rem}
+
+/* progress: month calendar and milestones */
+.cal-head{display:flex;justify-content:space-between;align-items:center}
+.cal-head .icon-btn{width:36px;height:36px;font-size:1rem}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.25rem;text-align:center}
+.cal .dw{font-size:.62rem;letter-spacing:.1em;color:var(--muted);font-weight:600;padding-bottom:.2rem}
+.cal .d{aspect-ratio:1;display:grid;place-items:center;border-radius:50%;font-size:.85rem;position:relative;font-variant-numeric:tabular-nums;max-width:40px;margin:0 auto;width:100%}
+.cal .d.pl::after{content:"";position:absolute;bottom:3px;width:4px;height:4px;border-radius:50%;background:var(--sage)}
+.cal .d.done{background:var(--moss);color:var(--on-moss);font-weight:600}
+.cal .d.done::after{display:none}
+.cal .d.today{box-shadow:inset 0 0 0 1.5px var(--moss)}
+.cal-key{display:flex;gap:1rem;font-size:.75rem;color:var(--muted)}
+.cal-key span{display:inline-flex;align-items:center;gap:.35rem}
+.cal-key i{width:.6rem;height:.6rem;border-radius:50%;background:var(--moss)}
+.cal-key i.p{width:.3rem;height:.3rem;background:var(--sage)}
+.badges{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.4rem}
+.badge{display:grid;justify-items:center;gap:.25rem;font-size:.62rem;letter-spacing:.06em;color:var(--muted);text-align:center}
+.badge b{width:2.5rem;height:2.5rem;border-radius:50%;display:grid;place-items:center;border:1.5px dashed var(--line);font-family:var(--f-display);font-size:1.15rem;font-weight:500;color:var(--muted)}
+.badge.got b{border:0;background:var(--moss);color:var(--on-moss)}
+.badge.got{color:var(--ink)}
+.next-ms{font-size:.9rem;display:grid;gap:.4rem}
 </style>
 </head>
 <body>
@@ -321,10 +393,22 @@ table.grid tbody th{font-weight:500;position:sticky;left:0;background:var(--pape
     <a class="brand" href="https://ibisceglia8.github.io/Izzy-site/lite/"><b>Bisceglia</b><span>Performance &amp; Wellness</span></a>
     <div class="who" id="who" hidden>
       <a class="btn small" id="textIzzy" href="#" hidden>Text Izzy</a>
-      <button class="linkbtn" id="signOut" type="button">Sign out</button>
+      <button class="me-btn" id="meBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="meMenu"><span class="sr-only">Menu</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     </div>
   </div>
+  <div class="me-menu" id="meMenu" hidden>
+    <div class="wrap"><div class="me-list">
+      <p class="me-who" id="meWho"></p>
+      <button type="button" data-go="reminders" id="meRem" hidden>Workout reminders</button>
+      <button type="button" data-go="install" id="meInstall">Add to home screen</button>
+      <button type="button" data-go="help">Help &amp; FAQ</button>
+      <button type="button" data-go="tour" id="meTour">Welcome tour</button>
+      <button type="button" id="signOut">Sign out</button>
+    </div></div>
+  </div>
 </header>
+<div class="offline-bar" id="offlineBar" hidden role="status">Offline · showing your saved plan</div>
+<div class="sheet-bg" id="sheet" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" id="sheetBox"></div></div>
 
 <div class="coachbar" id="coachbar" hidden><div class="wrap" id="cBar"></div></div>
 <main class="wrap" id="app"><div class="loading"><span class="dot-pulse"></span></div></main>
@@ -343,7 +427,7 @@ const store = {
   set(k, v) { try { localStorage.setItem('bpw:' + k, JSON.stringify(v)); } catch {} },
   del(k) { try { localStorage.removeItem('bpw:' + k); } catch {} }
 };
-const state = { token: store.get('token', null), name: store.get('name', ''), program: null, logs: [], phone: '', coach: 'Izzy', sel: null, coachMode: false, asClient: false, clients: [], client: null };
+const state = { token: store.get('token', null), name: store.get('name', ''), program: null, logs: [], phone: '', coach: 'Izzy', sel: null, coachMode: false, asClient: false, clients: [], client: null, home: null, swaps: [], features: {} };
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const app = $('#app');
@@ -374,6 +458,13 @@ function nearDate(m, d) {
   return best;
 }
 function labelDates(s) { return [...String(s).matchAll(/\b(\d{1,2})\/(\d{1,2})\b/g)].map(m => nearDate(+m[1], +m[2])); }
+// "Today" is the workout the app opens on. It moves on by itself when the client hasn't picked another day.
+const isSel = (a, b) => a && b && a.wi === b.wi && a.di === b.di;
+function setHome() {
+  const was = state.home, home = pickDefault();
+  if (!state.sel || isSel(state.sel, was)) state.sel = { wi: home.wi, di: home.di };
+  state.home = home;
+}
 const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
 function doneKeys() { return new Set(state.logs.map(l => String(l.key).split('|')[0])); }
@@ -382,7 +473,7 @@ function pickDefault() {
   const weeks = state.program.weeks, now = new Date(), done = doneKeys();
   for (let wi = 0; wi < weeks.length; wi++) for (let di = 0; di < weeks[wi].days.length; di++) {
     const ds = labelDates(weeks[wi].days[di].label);
-    if (ds.length && sameDay(ds[0], now)) return { wi, di };
+    if (ds.length && sameDay(ds[0], now)) return { wi, di, why: 'today' };
   }
   for (let wi = 0; wi < weeks.length; wi++) {
     const ds = labelDates(weeks[wi].label);
@@ -390,7 +481,7 @@ function pickDefault() {
       const end = new Date(ds[1]); end.setHours(23, 59);
       if (now >= ds[0] && now <= end) {
         const di = weeks[wi].days.findIndex(d => !done.has(dayKey(weeks[wi], d)));
-        return { wi, di: di < 0 ? 0 : di };
+        if (di >= 0) return { wi, di, why: 'next' };
       }
     }
   }
@@ -401,10 +492,10 @@ function pickDefault() {
     const ds = labelDates(weeks[wi].days[di].label);
     if (ds.length && ds[0] >= today0 && (!next || ds[0] < next.d)) next = { wi, di, d: ds[0] };
   }
-  if (next) return { wi: next.wi, di: next.di };
+  if (next) return { wi: next.wi, di: next.di, why: 'next' };
   for (let wi = 0; wi < weeks.length; wi++) for (let di = 0; di < weeks[wi].days.length; di++)
-    if (!done.has(dayKey(weeks[wi], weeks[wi].days[di]))) return { wi, di };
-  return { wi: 0, di: 0 };
+    if (!done.has(dayKey(weeks[wi], weeks[wi].days[di]))) return { wi, di, why: 'next' };
+  return { wi: 0, di: 0, why: 'next' };
 }
 
 
@@ -415,12 +506,13 @@ function setTab(tab) {
 function route() {
   if (!state.token) return renderSignIn();
   if (!state.program) return;
-  if (state.coachMode && !state.asClient) { renderNotes(); window.scrollTo(0, 0); return; }
+  if (state.coachMode && !state.asClient && location.hash !== '#help') { renderNotes(); window.scrollTo(0, 0); return; }
+  if (state.coachMode && !state.asClient) { renderHelp(); window.scrollTo(0, 0); return; }
   let tab = (location.hash.slice(1) || 'today').split('/')[0];
   const extra = state.program.extras.find(x => 'tab-' + slug(x.name) === tab);
-  if (!extra && !['today', 'progress'].includes(tab)) tab = 'today';
+  if (!extra && !['today', 'progress', 'help'].includes(tab)) tab = 'today';
   setTab(tab);
-  if (extra) renderExtra(extra); else ({ today: renderToday, progress: renderProgress }[tab])();
+  if (extra) renderExtra(extra); else ({ today: renderToday, progress: renderProgress, help: renderHelp }[tab])();
   window.scrollTo(0, 0);
 }
 addEventListener('hashchange', route);
@@ -469,8 +561,8 @@ function renderSignIn(step = 'email', email = '') {
 }
 
 function signOutLocal() {
-  state.token = null; state.program = null; state.logs = []; state.coachMode = false; state.asClient = false; state.client = null; state.sel = null;
-  store.del('token'); store.del('name'); store.del('cache'); store.del('coach'); store.del('coach:client'); store.del('coach:clients'); Object.keys(localStorage).filter(k => k.startsWith('bpw:cc:')).forEach(k => localStorage.removeItem(k));
+  state.token = null; state.program = null; state.logs = []; state.coachMode = false; state.asClient = false; state.client = null; state.sel = null; state.home = null; state.pickOpen = false;
+  store.del('token'); store.del('name'); store.del('cache'); store.del('coach'); store.del('coach:client'); store.del('coach:clients'); store.del('outbox'); Object.keys(localStorage).filter(k => k.startsWith('bpw:cc:')).forEach(k => localStorage.removeItem(k));
   renderSignIn();
 }
 $('#signOut').addEventListener('click', async () => { try { await api('signOut'); } catch {} signOutLocal(); });
@@ -496,8 +588,9 @@ async function load() {
     if (!p.ok) throw new Error(p.error);
     if (p.isCoach) { store.del('cache'); store.set('coach', true); return loadCoach(p); }
     state.program = p.program; state.phone = p.phone || ''; state.coach = p.coach || 'Izzy'; state.name = p.name || state.name;
-    state.logs = l.ok ? l.logs : [];
-    store.set('cache', { program: state.program, logs: state.logs, phone: state.phone, coach: state.coach });
+    state.logs = withOutbox(l.ok ? l.logs : []);
+    state.swaps = p.swaps || []; state.features = p.features || {};
+    store.set('cache', { program: state.program, logs: state.logs, phone: state.phone, coach: state.coach, swaps: state.swaps, features: state.features });
     showApp(!!cached);
   } catch (err) {
     if (err.message === 'signed_out') return;
@@ -508,10 +601,12 @@ function showApp(quiet) {
   $('#who').hidden = false; $('#tabs').hidden = false;
   const t = $('#textIzzy');
   if (state.phone) { t.hidden = false; t.href = 'sms:' + state.phone.replace(/[^\d+]/g, ''); t.textContent = 'Text ' + state.coach; } else t.hidden = true;
-  if (!state.sel) state.sel = pickDefault();
+  setHome();
   buildTabs();
+  flushOutbox();
   if (quiet && (location.hash.slice(1) || 'today') === 'today' && document.activeElement?.closest?.('#app')) return; // don't wipe typing
   route();
+  maybeTour();
 }
 
 
@@ -552,7 +647,8 @@ async function fetchClient(email) {
 }
 function applyClient(d) {
   state.program = d.program; state.logs = d.logs; state.name = d.name; state.coach = d.coach; state.phone = '';
-  if (!state.sel || !state.program.weeks[state.sel.wi]) state.sel = pickDefault();
+  if (state.sel && !state.program.weeks[state.sel.wi]) state.sel = null;
+  setHome();
 }
 async function openClient(email) {
   clearTimeout(measureTimer);
@@ -671,13 +767,25 @@ function renderToday() {
     blocks[blocks.length - 1].items.push(ex);
   });
 
+  const atHome = isSel(state.sel, state.home);
+  if (!atHome) state.pickOpen = true;
+  const wdOf = d => metaBits(d.label).find(b => /^(mon|tue|wed|thu|fri|sat|sun)/i.test(b));
+  const chip = weekName(week) + ' · ' + (wdOf(day) ? wdOf(day).split(/\s/)[0] : 'Day ' + (di + 1));
   app.innerHTML = `<div class="wk">
+  ${state.coachMode ? '' : installTipHTML()}
+  ${replyTipHTML()}
+  <div class="today-bar">
+    ${atHome ? `<p class="eyebrow">${state.home.why === 'today' ? 'Today' : 'Up next'}</p>` : `<button class="back-btn" id="backToday" type="button">‹ ${state.home.why === 'today' ? 'Today' : 'Up next'}</button>`}
+    <button class="pick-btn" id="pickBtn" type="button" aria-expanded="${!!state.pickOpen}" aria-controls="pickBox">${esc(chip)}</button>
+  </div>
+  <div class="pickbox" id="pickBox" ${state.pickOpen ? '' : 'hidden'}>
   <div class="wk-nav">
     <button class="icon-btn" id="prevW" aria-label="Previous week" ${wi === 0 ? 'disabled' : ''}>‹</button>
     <label class="wk-sel"><span class="sr-only">Week</span><select id="weekSel">${P.weeks.map((w, i) => `<option value="${i}" ${i === wi ? 'selected' : ''}>${esc(weekName(w))}</option>`).join('')}</select></label>
     <button class="icon-btn" id="nextW" aria-label="Next week" ${wi === P.weeks.length - 1 ? 'disabled' : ''}>›</button>
   </div>
   <div class="seg" role="group" aria-label="Day">${week.days.map((d, i) => { const wd = metaBits(d.label).find(b => /^(mon|tue|wed|thu|fri|sat|sun)/i.test(b)); return `<button data-d="${i}" aria-pressed="${i === di}"><b>${esc(wd ? wd.split(/\s/)[0] : 'Day ' + (i + 1))}</b><span>${done.has(dayKey(week, d)) ? '✓ Done' : wd ? 'Day ' + (i + 1) : labelDates(d.label)[0] ? labelDates(d.label)[0].toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '&nbsp;'}</span></button>`; }).join('')}</div>
+  </div>
 
   <header class="wk-head">
     <h1>${esc(dayTitle)}</h1>
@@ -713,6 +821,9 @@ function renderToday() {
   $('#prevW').addEventListener('click', () => { state.sel = { wi: wi - 1, di: 0 }; renderToday(); });
   $('#nextW').addEventListener('click', () => { state.sel = { wi: wi + 1, di: 0 }; renderToday(); });
   app.querySelectorAll('[data-d]').forEach(b => b.addEventListener('click', () => { state.sel = { wi, di: +b.dataset.d }; renderToday(); }));
+  $('#pickBtn').addEventListener('click', () => { state.pickOpen = !state.pickOpen; renderToday(); });
+  $('#backToday')?.addEventListener('click', () => { state.sel = { wi: state.home.wi, di: state.home.di }; state.pickOpen = false; renderToday(); });
+  wireTips();
   if (state.coachMode) { state.draftKey = null; return; }
   state.draftKey = key;
   $('#saveDay').addEventListener('click', () => saveDay(week, day, key));
@@ -739,28 +850,40 @@ function exerciseHTML(ex, code) {
   </div></details></li>`;
 }
 function collect() {
-  return { note: $('#dayNote')?.value || '' };
+  return { note: $('#dayNote')?.value || '', extra: {} };
 }
 async function saveDay(week, day, key) {
   const btn = $('#saveDay'), status = $('#saveStatus');
   const c = collect();
   const note = c.note.trim();
   btn.disabled = true; status.textContent = 'Saving…';
-  const date = todayISO();
-  try {
-    const r = await api('saveDay', { dayKey: key, date, week: week.label, day: day.label, entries: [], note });
-    if (!r.ok) throw new Error(r.error);
+  // keep the day it was first marked done when a note is edited later
+  const prev = state.logs.find(l => String(l.key).startsWith(key + '|'));
+  const date = prev?.date && /^\d{4}-\d{2}-\d{2}$/.test(prev.date) ? prev.date : todayISO();
+  const wasDone = doneKeys().size;
+  const req = { dayKey: key, date, week: week.label, day: day.label, entries: [], note, ...c.extra };
+  const markDone = () => {
     state.logs = state.logs.filter(l => !String(l.key).startsWith(key + '|'));
-    const now = new Date().toISOString();
-    state.logs.push({ savedAt: now, date, week: week.label, day: day.label, exercise: '(workout done)', set: '', weight: '', reps: '', note, key: key + '|done' });
+    state.logs.push({ ...(prev || {}), savedAt: new Date().toISOString(), date, week: week.label, day: day.label, exercise: '(workout done)', set: '', weight: '', reps: '', note, ...c.extra, key: key + '|done' });
     store.del('draft:' + key);
-    store.set('cache', { program: state.program, logs: state.logs, phone: state.phone, coach: state.coach });
+    store.set('cache', { program: state.program, logs: state.logs, phone: state.phone, coach: state.coach, swaps: state.swaps, features: state.features });
     renderToday();
-    $('#saveStatus').textContent = 'Sent to ' + state.coach + '. Nice work!';
-  } catch (err) {
+  };
+  const cheer = () => { const n = doneKeys().size; return n > wasDone && MILESTONES.includes(n) ? (n === 1 ? ' First workout in the books!' : ` That's ${n} workouts. Milestone reached!`) : ''; };
+  let r;
+  try { r = await api('saveDay', req); }
+  catch (err) {
     if (err.message === 'signed_out') return;
-    btn.disabled = false; status.textContent = 'Couldn\'t send. Your note is kept on this phone. Try again when you have signal.';
+    // no signal: keep it on the phone and send it when the connection is back
+    store.set('outbox', [...store.get('outbox', []).filter(x => x.dayKey !== key), req]);
+    markDone();
+    $('#saveStatus').textContent = 'Saved on this phone. It sends to ' + state.coach + ' when you\'re back online.' + cheer();
+    return;
   }
+  if (!r.ok) { btn.disabled = false; status.textContent = 'Couldn\'t send. Your note is kept on this phone. Please try again.'; return; }
+  store.set('outbox', store.get('outbox', []).filter(x => x.dayKey !== key));
+  markDone();
+  $('#saveStatus').textContent = 'Sent to ' + state.coach + '. Nice work!' + cheer();
 }
 
 function chipLabel(label) {
@@ -1171,23 +1294,202 @@ function tableHTML(rows) {
 }
 const titleCase = s => (s === s.toUpperCase() ? s.toLowerCase().replace(/(^|[\s(/—-])([a-z])/g, (m, a, b) => a + b.toUpperCase()) : s);
 
+/* ---------- menu (top right) ---------- */
+function closeMenu() { $('#meMenu').hidden = true; $('#meBtn').setAttribute('aria-expanded', 'false'); }
+$('#meBtn').addEventListener('click', () => {
+  const open = $('#meMenu').hidden;
+  $('#meMenu').hidden = !open; $('#meBtn').setAttribute('aria-expanded', String(open));
+  if (open) {
+    const client = !state.coachMode || state.asClient;
+    $('#meWho').textContent = state.coachMode ? 'Signed in as coach' : state.name ? 'Signed in as ' + state.name : '';
+    $('#meRem').hidden = !client || state.coachMode || !remindersOn();
+    $('#meInstall').hidden = isStandalone();
+    $('#meTour').hidden = state.coachMode;
+  }
+});
+document.addEventListener('click', e => { if (!$('#meMenu').hidden && !e.target.closest('#meMenu, #meBtn')) closeMenu(); });
+$('#meMenu').addEventListener('click', e => {
+  const go = e.target.closest('[data-go]')?.dataset.go; if (!go) return;
+  closeMenu();
+  if (go === 'help') location.hash = 'help';
+  if (go === 'install') showInstall();
+  if (go === 'tour') showTour();
+  if (go === 'reminders') showReminders();
+});
+
+/* ---------- bottom sheet ---------- */
+function openSheet(html, wire) {
+  $('#sheetBox').innerHTML = html; $('#sheet').hidden = false;
+  document.body.style.overflow = 'hidden';
+  wire?.($('#sheetBox'));
+  $('#sheetBox').querySelector('button, a, input')?.focus({ preventScroll: true });
+}
+function closeSheet() { $('#sheet').hidden = true; $('#sheetBox').innerHTML = ''; document.body.style.overflow = ''; }
+$('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet' || e.target.closest('[data-close]')) closeSheet(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sheet').hidden) closeSheet(); });
+
+/* ---------- welcome tour: three screens on a client's first sign-in ---------- */
+const TOUR_ART = [
+  '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 9h16M9 3v4M15 3v4M8 14l2.5 2.5L16 12"/>',
+  '<circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/>',
+  '<path d="M5 12.5l4.5 4.5L19 7.5"/>'
+];
+function showTour() {
+  const first = String(state.name || '').trim().split(/\s+/)[0];
+  const steps = [
+    ['Welcome' + (first ? ', ' + first : ''), `Your plan from ${state.coach} lives here. Open the app and today's workout is the first thing you see.`],
+    ['Tap an exercise', 'Each one opens to coaching notes and a demo video. Your warm-up sits at the top of the list.'],
+    ['Mark it done', `When you finish, tap Mark workout done and add a quick note for ${state.coach}. Your Progress tab keeps count.`]
+  ];
+  let i = 0;
+  const draw = () => openSheet(`<div class="tour-art" aria-hidden="true"><svg viewBox="0 0 24 24">${TOUR_ART[i]}</svg></div>
+    <h2 id="sheetTitle">${esc(steps[i][0])}</h2><p>${esc(steps[i][1])}</p>
+    <div class="row2"><div class="dots" aria-label="Step ${i + 1} of 3">${steps.map((s, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div>
+      <div style="display:flex;gap:.4rem">${i < 2 ? '<button class="btn ghost small" type="button" data-skip>Skip</button>' : ''}<button class="btn small" type="button" data-next>${i < 2 ? 'Next' : "Let's go"}</button></div></div>`,
+    box => {
+      box.querySelector('[data-next]').addEventListener('click', () => { if (i < 2) { i++; draw(); } else finish(); });
+      box.querySelector('[data-skip]')?.addEventListener('click', finish);
+    });
+  const finish = () => { store.set('tour', 1); closeSheet(); if (/^#?(today)?$/.test(location.hash)) route(); };
+  draw();
+}
+function maybeTour() {
+  if (state.coachMode || store.get('tour', 0) || !state.program) return;
+  showTour();
+}
+
+/* ---------- add to home screen ---------- */
+let installEvt = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
+addEventListener('appinstalled', () => { store.set('installTip', 'done'); });
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function installTipHTML() {
+  if (isStandalone() || store.get('installTip', '') || !store.get('tour', 0)) return '';
+  return `<div class="tip" id="installTip"><p><b>Keep this on your home screen</b> so it opens like an app.</p>
+    <button class="btn small" type="button" id="installHow">${installEvt ? 'Add' : 'Show me'}</button><button class="x" type="button" id="installX" aria-label="Hide this tip">×</button></div>`;
+}
+function replyTipHTML() { return ''; }
+function remindersOn() { return false; }
+function showReminders() {}
+function wireTips() {
+  $('#installHow')?.addEventListener('click', showInstall);
+  $('#installX')?.addEventListener('click', () => { store.set('installTip', 'hidden'); $('#installTip')?.remove(); });
+}
+const SHARE_SVG = '<svg class="share-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M6 11H5v10h14V11h-1"/></svg>';
+async function showInstall() {
+  if (installEvt) {
+    installEvt.prompt();
+    const r = await installEvt.userChoice.catch(() => null); installEvt = null;
+    if (r?.outcome === 'accepted') { store.set('installTip', 'done'); $('#installTip')?.remove(); }
+    return;
+  }
+  const steps = isIOS()
+    ? [`Open this page in <b>Safari</b>.`, `Tap the <b>Share</b> button ${SHARE_SVG} at the bottom of the screen.`, `Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.`]
+    : [`Open this page in <b>Chrome</b>.`, `Tap the <b>⋮</b> menu at the top right.`, `Tap <b>Add to Home screen</b> or <b>Install app</b>, then <b>Add</b>.`];
+  openSheet(`<h2 id="sheetTitle">Add to your home screen</h2>
+    <ol>${steps.map(s => `<li>${s}</li>`).join('')}</ol>
+    <p style="font-size:.9rem">You'll get a My Training icon that opens straight to today's workout, and you stay signed in.</p>
+    <button class="btn block" type="button" data-close id="installDone">Got it</button>`,
+    box => box.querySelector('#installDone').addEventListener('click', () => { store.set('installTip', 'hidden'); $('#installTip')?.remove(); }));
+}
+
+/* ---------- help & FAQ ---------- */
+function renderHelp() {
+  state.draftKey = null;
+  const c = esc(state.coach);
+  const faq = [
+    ['What should I do today?', `Open the app. The Workout tab opens on today's workout, or the next one if today is a rest day. To see another day, tap the week and day button at the top, and "Today" brings you back.`],
+    ['I missed a workout. Now what?', `No problem. The app opens on the first workout you haven't done this week, so pick up from there. If you're short on time, text ${c}.`],
+    ['Can I do the days in a different order?', 'Yes. Tap the week and day button, pick the day you want, and mark it done when you finish.'],
+    ['Something hurts. Should I keep going?', `Stop the exercise if you feel sharp pain. Skip it, note it when you mark the workout done, and text ${c} if it doesn't settle.`],
+    ['Where are the demo videos?', 'Tap any exercise to open its coaching notes. Tap "Watch demo" to see the video.'],
+    ['Does my coach see my notes?', `Yes. When you tap Mark workout done, your note goes straight to ${c}. You can edit it and tap Update anytime.`],
+    ['What if I have no signal at the gym?', `Your plan is saved on your phone, so it still opens. If you mark a workout done offline, it sends to ${c} on its own once you're back online.`],
+    ["My sign-in code didn't arrive.", "Check your spam or promotions folder for an email with \"Your sign-in code\". Codes work for 10 minutes. If it still doesn't come, make sure you're using the email you gave " + c + '.'],
+    ['How do I put the app on my home screen?', 'Tap the menu at the top right, then "Add to home screen", and follow the steps.']
+  ];
+  app.innerHTML = `<div class="stack">
+    <div class="stack" style="gap:.35rem"><p class="eyebrow">Help</p><h1>Questions &amp; answers</h1></div>
+    <section class="card faq">${faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${a}</p></details>`).join('')}</section>
+    ${state.phone ? `<a class="btn ghost block" href="sms:${esc(state.phone.replace(/[^\d+]/g, ''))}">Still stuck? Text ${c}</a>` : ''}
+  </div>`;
+}
+
+/* ---------- offline: the plan is kept on the phone, and finished workouts wait here until there's signal ---------- */
+function setOffline() { $('#offlineBar').hidden = navigator.onLine !== false || !state.token; }
+addEventListener('online', () => { setOffline(); flushOutbox(); });
+addEventListener('offline', setOffline);
+// workouts marked done offline count as done until they reach the sheet
+function withOutbox(logs) {
+  const box = store.get('outbox', []);
+  return [...logs.filter(l => !box.some(b => String(l.key).startsWith(b.dayKey + '|'))),
+    ...box.map(b => ({ savedAt: '', date: b.date, week: b.week, day: b.day, exercise: '(workout done)', note: b.note, effort: b.effort, energy: b.energy, swaps: b.swaps, key: b.dayKey + '|done' }))];
+}
+let flushing = false;
+async function flushOutbox() {
+  setOffline();
+  if (DEMO || flushing || state.coachMode || !state.token) return;
+  const box = store.get('outbox', []); if (!box.length) return;
+  flushing = true;
+  try {
+    for (const req of box) {
+      const r = await api('saveDay', req);
+      if (!r.ok) break;
+      store.set('outbox', store.get('outbox', []).filter(x => x.dayKey !== req.dayKey));
+    }
+  } catch {} finally { flushing = false; }
+}
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+
 /* ---------- progress ---------- */
+const MILESTONES = [1, 5, 10, 25, 50, 100];
 function renderProgress() {
   state.draftKey = null;
   const P = state.program, done = doneKeys();
   const rows = P.weeks.map(w => ({ label: titleCase(shortTitle(w.label)), planned: w.days.length, done: w.days.filter(d => done.has(dayKey(w, d))).length }));
-  const total = rows.reduce((a, r) => a + r.done, 0), planned = rows.reduce((a, r) => a + r.planned, 0);
-  const cur = state.sel ? state.sel.wi : 0;
+  const total = done.size, planned = rows.reduce((a, r) => a + r.planned, 0);
+  const cur = state.home ? state.home.wi : state.sel ? state.sel.wi : 0;
   let lastDone = -1; rows.forEach((r, i) => { if (r.done) lastDone = i; });
   let streak = 0; for (let i = Math.max(cur, lastDone); i >= 0; i--) { if (rows[i].done) streak++; else if (i !== cur) break; }
   const upto = rows.slice(0, Math.max(cur, lastDone) + 1);
+  const next = MILESTONES.find(m => m > total);
+  const prevM = [...MILESTONES].reverse().find(m => m <= total) || 0;
   app.innerHTML = `<div class="stack">
     <div class="stack" style="gap:.4rem"><p class="eyebrow">Progress</p><h1>${total ? 'Showing up is the win' : 'Your first workout starts it'}</h1></div>
-    <div class="stats"><div class="stat"><b>${total}</b><span>Workouts done</span></div><div class="stat"><b>${planned ? Math.round(total / planned * 100) : 0}%</b><span>Of your plan</span></div><div class="stat"><b>${streak}</b><span>Weeks in a row</span></div></div>
+    <div class="stats"><div class="stat"><b>${total}</b><span>Workouts done</span></div><div class="stat"><b>${planned ? Math.min(100, Math.round(total / planned * 100)) : 0}%</b><span>Of your plan</span></div><div class="stat"><b>${streak}</b><span>Weeks in a row</span></div></div>
+    <section class="card stack" id="calCard"></section>
+    <section class="card stack"><h3>Milestones</h3>
+      <div class="badges">${MILESTONES.map(m => `<div class="badge${total >= m ? ' got' : ''}"><b>${m}</b>${m === 1 ? 'First' : 'Workouts'}</div>`).join('')}</div>
+      ${next ? `<div class="next-ms"><span>${next - total} more to reach <b>${next}</b> workouts</span><span class="track"><span class="fill" style="width:${(total - prevM) / (next - prevM) * 100}%"></span></span></div>` : '<p class="muted">Every milestone reached. Incredible consistency.</p>'}
+    </section>
     <section class="card stack"><h3>Workouts each week</h3>
       <div class="bars">${upto.map((r, i) => `<div class="bar-row${i === cur ? ' now' : ''}"><span class="bl">${esc(r.label.replace(/\s+[—-].*$/, ''))}</span><span class="track"><span class="fill" style="width:${r.planned ? r.done / r.planned * 100 : 0}%"></span></span><span class="bv">${r.done} of ${r.planned}</span></div>`).join('')}</div>
     </section>
   </div>`;
+  drawCalendar();
+}
+// One month at a time: filled days are workouts marked done, small dots are planned workout days.
+function drawCalendar() {
+  const box = $('#calCard'); if (!box) return;
+  const now = new Date(), m = state.calMonth || new Date(now.getFullYear(), now.getMonth(), 1);
+  const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const doneDays = new Set(state.logs.map(l => String(l.date)).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)));
+  const planDays = new Set(state.program.weeks.flatMap(w => w.days.map(d => labelDates(d.label)[0]).filter(Boolean).map(iso)));
+  const lead = (m.getDay() + 6) % 7, days = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
+  const inMonth = [...doneDays].filter(d => d.startsWith(iso(m).slice(0, 7))).length;
+  const cells = [...Array(lead)].map(() => '<span></span>').concat([...Array(days)].map((_, k) => {
+    const d = new Date(m.getFullYear(), m.getMonth(), k + 1), key = iso(d);
+    const cls = ['d', doneDays.has(key) ? 'done' : '', planDays.has(key) ? 'pl' : '', sameDay(d, now) ? 'today' : ''].filter(Boolean).join(' ');
+    return `<span class="${cls}" ${doneDays.has(key) ? 'aria-label="' + (k + 1) + ', workout done"' : ''}>${k + 1}</span>`;
+  }));
+  const first = new Date(now.getFullYear(), now.getMonth(), 1);
+  box.innerHTML = `<div class="cal-head"><h3>${m.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h3>
+      <div style="display:flex;gap:.4rem"><button class="icon-btn" id="calPrev" aria-label="Previous month">‹</button><button class="icon-btn" id="calNext" aria-label="Next month" ${m >= first ? 'disabled' : ''}>›</button></div></div>
+    <div class="cal">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(d => `<span class="dw">${d}</span>`).join('')}${cells.join('')}</div>
+    <div class="cal-key"><span><i></i>${inMonth} done this month</span>${planDays.size ? '<span><i class="p"></i>Planned</span>' : ''}</div>`;
+  $('#calPrev').addEventListener('click', () => { state.calMonth = new Date(m.getFullYear(), m.getMonth() - 1, 1); drawCalendar(); });
+  $('#calNext').addEventListener('click', () => { state.calMonth = new Date(m.getFullYear(), m.getMonth() + 1, 1); drawCalendar(); });
 }
 function fmtDate(iso) { const [y, m, d] = String(iso).split('-').map(Number); if (!d) return esc(iso); return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); }
 /* ---------- preview mode (no backend yet): sample data only, saved on this device ---------- */
