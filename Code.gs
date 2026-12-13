@@ -235,7 +235,7 @@ function requestCode_(email) {
   if (c) {
     var cache = CacheService.getScriptCache();
     var tries = Number(cache.get('sent:' + c.email) || 0);
-    if (tries < 5) {
+    if (c.coach || tries < 5) {   // clients: at most 5 codes an hour. The coach is never locked out.
       var code = String(Math.floor(100000 + Math.random() * 900000));
       cache.put('code:' + c.email, code + '|0', CODE_MINUTES * 60);
       cache.put('sent:' + c.email, String(tries + 1), 3600);
