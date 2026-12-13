@@ -124,6 +124,7 @@ main{padding-block:1.5rem 2.5rem}
 label.f{display:grid;gap:.35rem;font-size:.9rem;color:var(--muted)}
 input[type=email],input[type=text],input[type=number],textarea,select{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:.7rem .8rem;width:100%}
 input:focus,textarea:focus,select:focus{outline:2px solid var(--focus);outline-offset:0;border-color:transparent}
+.linkbtn:disabled{opacity:.45;cursor:default;text-decoration:none}
 .code-input{letter-spacing:.4em;font-size:1.4rem!important;text-align:center}
 
 /* week + day pickers */
@@ -548,20 +549,30 @@ function renderSignIn(step = 'email', email = '') {
   $('#who').hidden = true; $('#tabs').hidden = true; $('#coachbar').hidden = true;
   app.innerHTML = `<section class="signin">
     <div class="stack" style="gap:.6rem"><p class="eyebrow">Client sign in</p><h1>Your training plan</h1>
-    <p class="muted">${step === 'email' ? 'Enter the email you gave Izzy. We\'ll send you a 6-digit code.' : 'We sent a code to <b>' + esc(email) + '</b>. It works for 10 minutes.'}</p></div>
+    <p class="muted">${step === 'email' ? 'Enter the email you gave Izzy. We\'ll send you a 6-digit code.' : 'We sent a code to <b>' + esc(email) + '</b>. It can take a minute or two to arrive, so check spam too.'}</p></div>
     <form id="f" novalidate>
       ${step === 'email'
         ? `<label class="f">Email<input type="email" name="email" autocomplete="email" required value="${esc(email)}"></label>`
         : `<label class="f">Code<input class="code-input" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>`}
       <button class="btn block" type="submit">${step === 'email' ? 'Send my code' : 'Sign in'}</button>
       <p class="err" id="msg" role="alert"></p>
-      ${step === 'code' ? '<button class="linkbtn" type="button" id="back">Use a different email</button>' : ''}
+      ${step === 'code' ? '<div class="row2" style="display:flex;justify-content:space-between;gap:1rem"><button class="linkbtn" type="button" id="back">Use a different email</button><button class="linkbtn" type="button" id="resend" disabled>Send a new code</button></div>' : ''}
     </form>
     ${DEMO ? `<div class="notice stack" style="gap:.5rem"><p>Preview mode: any email works and the code is 123456.</p>${Object.keys(demoSet()).length > 1 ? `<label class="f">Preview as<select id="demoWho">${[...Object.keys(demoSet()), COACH_DEMO].map(n => `<option ${n === (demoIsCoach() ? COACH_DEMO : demoWho()) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''}</div>` : ''}
   </section>`;
   const f = $('#f'), msg = $('#msg');
   $('#demoWho')?.addEventListener('change', e => store.set('demo:who', e.target.value));
   $('#back')?.addEventListener('click', () => renderSignIn('email', email));
+  // offer a new code only after a full two minutes, since email can be slow and each new code replaces the last
+  const rs = $('#resend');
+  if (rs) {
+    const t = setTimeout(() => { if (document.body.contains(rs)) rs.disabled = false; }, 120000);
+    rs.addEventListener('click', async () => {
+      rs.disabled = true; clearTimeout(t);
+      try { await api('requestCode', { email }); $('#msg').textContent = 'New code sent. Use the newest email.'; } catch { $('#msg').textContent = 'Couldn\'t send. Check your connection.'; }
+      setTimeout(() => { if (document.body.contains(rs)) rs.disabled = false; }, 120000);
+    });
+  }
   f.querySelector('input').focus();
   f.addEventListener('submit', async e => {
     e.preventDefault(); msg.textContent = '';
