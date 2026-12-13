@@ -234,11 +234,13 @@ function requestCode_(email) {
   // Same answer whether or not the email is a client, so the page never reveals who is.
   if (c) {
     var cache = CacheService.getScriptCache();
-    var tries = Number(cache.get('sent:' + c.email) || 0);
+    // counted per clock hour, so asking again never pushes the wait further out
+    var bucket = 'sent:' + c.email + ':' + Math.floor(Date.now() / 3600000);
+    var tries = Number(cache.get(bucket) || 0);
     if (c.coach || tries < 5) {   // clients: at most 5 codes an hour. The coach is never locked out.
       var code = String(Math.floor(100000 + Math.random() * 900000));
       cache.put('code:' + c.email, code + '|0', CODE_MINUTES * 60);
-      cache.put('sent:' + c.email, String(tries + 1), 3600);
+      cache.put(bucket, String(tries + 1), 3600);
       MailApp.sendEmail({
         to: c.email,
         subject: 'Your sign-in code: ' + code,
