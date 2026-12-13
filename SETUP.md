@@ -1,6 +1,6 @@
 # Client portal setup
 
-The client portal is its own site at `https://ibisceglia8.github.io/client-portal/`. Clients sign in with their email
+The client portal is its own site at `https://app.izzybisceglia.com/`. Clients sign in with their email
 (they get a 6-digit code by email), see their workouts from their Google Sheet with
 demo videos, mark each workout done with an optional note for you,
 and see how consistent they've been week by week. They don't log sets or weights.
@@ -42,7 +42,7 @@ own sheet and their own logs.
 ## Everyday use
 
 - **New client:** add a row in `Clients`. Send them the link
-  `https://ibisceglia8.github.io/client-portal/`. On iPhone they can tap
+  `https://app.izzybisceglia.com/`. On iPhone they can tap
   Share → *Add to Home Screen* to use it like an app.
 - **Client leaves:** change Active to `N`. They are signed out everywhere.
 - **Editing a program:** edit their sheet as usual. Clients see changes the next time
