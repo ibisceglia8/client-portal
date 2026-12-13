@@ -87,6 +87,28 @@ nav.tabs a[aria-current="page"] .ini{background:var(--moss);color:var(--paper)}
 .nlist .nh b{color:var(--ink);font-weight:600}
 .nlist p{margin:0;white-space:pre-wrap}
 .nlist p.none{color:var(--muted);font-style:italic;font-size:.9rem}
+.nlist .nmeta{font-size:.82rem;color:var(--muted)}
+.nlist .linkish{justify-self:start;margin-top:.15rem}
+.replyf{display:grid;gap:.5rem;margin-top:.3rem}
+.replyf .row2{display:flex;justify-content:space-between;align-items:center;gap:.6rem}
+.reply{border-left:2px solid var(--moss);padding:.15rem 0 .15rem .8rem;display:grid;gap:.15rem}
+.reply p:not(.focus-h){white-space:pre-wrap;font-size:.95rem}
+.rate{display:flex;justify-content:space-between;align-items:center;gap:.8rem}
+.rate .rl{font-weight:500;font-size:.95rem}
+.rate .rh{font-size:.75rem;color:var(--muted)}
+.r5{display:flex;gap:.3rem}
+.r5 button{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--paper);color:var(--ink);font:inherit;font-size:.9rem;cursor:pointer;padding:0}
+.r5 button[aria-pressed="true"]{background:var(--moss);border-color:var(--moss);color:var(--on-moss);font-weight:600}
+.plan .nm small.was{display:block;font-size:.75rem;color:var(--muted);font-weight:400}
+.swaps{display:grid;gap:.4rem}
+.more .linkish{justify-self:start}
+.swaps button{font:inherit;text-align:left;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:.6rem .8rem;color:var(--ink);cursor:pointer}
+.swap-btn{background:none;cursor:pointer;font-family:inherit}
+.switch{display:flex;align-items:center;gap:.7rem;font-weight:500;cursor:pointer}
+.switch input{width:1.3rem;height:1.3rem;accent-color:var(--moss)}
+.rem-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.3rem}
+.rem-days button{font:inherit;font-size:.8rem;padding:.55rem 0;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer}
+.rem-days button[aria-pressed="true"]{background:var(--moss);border-color:var(--moss);color:var(--on-moss)}
 .cnote{background:var(--sage-soft);border-radius:var(--radius);padding:.75rem .9rem;margin:0;white-space:pre-wrap}
 
 main{padding-block:1.5rem 2.5rem}
@@ -561,7 +583,7 @@ function renderSignIn(step = 'email', email = '') {
 }
 
 function signOutLocal() {
-  state.token = null; state.program = null; state.logs = []; state.coachMode = false; state.asClient = false; state.client = null; state.sel = null; state.home = null; state.pickOpen = false;
+  state.token = null; state.program = null; state.logs = []; state.coachMode = false; state.asClient = false; state.client = null; state.sel = null; state.home = null; state.pickOpen = false; state.cur = null; state.reminder = null; state.swaps = []; state.features = {};
   store.del('token'); store.del('name'); store.del('cache'); store.del('coach'); store.del('coach:client'); store.del('coach:clients'); store.del('outbox'); Object.keys(localStorage).filter(k => k.startsWith('bpw:cc:')).forEach(k => localStorage.removeItem(k));
   renderSignIn();
 }
@@ -589,8 +611,8 @@ async function load() {
     if (p.isCoach) { store.del('cache'); store.set('coach', true); return loadCoach(p); }
     state.program = p.program; state.phone = p.phone || ''; state.coach = p.coach || 'Izzy'; state.name = p.name || state.name;
     state.logs = withOutbox(l.ok ? l.logs : []);
-    state.swaps = p.swaps || []; state.features = p.features || {};
-    store.set('cache', { program: state.program, logs: state.logs, phone: state.phone, coach: state.coach, swaps: state.swaps, features: state.features });
+    state.swaps = p.swaps || []; state.features = p.features || {}; state.reminder = p.reminder || null;
+    saveCache();
     showApp(!!cached);
   } catch (err) {
     if (err.message === 'signed_out') return;
@@ -642,11 +664,11 @@ function cachePut(e, d) { coachCache[e] = d; store.set('cc:' + e, d); }
 async function fetchClient(email) {
   const [p, l] = await Promise.all([api('program', { client: email }), api('logs', { client: email })]);
   if (!p.ok) throw new Error(p.error);
-  const d = { program: p.program, logs: l.ok ? l.logs : [], name: p.name || '', coach: p.coach || 'Izzy' };
+  const d = { program: p.program, logs: l.ok ? l.logs : [], name: p.name || '', coach: p.coach || 'Izzy', swaps: p.swaps || [], features: p.features || {} };
   cachePut(email, d); return d;
 }
 function applyClient(d) {
-  state.program = d.program; state.logs = d.logs; state.name = d.name; state.coach = d.coach; state.phone = '';
+  state.program = d.program; state.logs = d.logs; state.name = d.name; state.coach = d.coach; state.phone = ''; state.swaps = d.swaps || []; state.features = d.features || {};
   if (state.sel && !state.program.weeks[state.sel.wi]) state.sel = null;
   setHome();
 }
@@ -718,10 +740,35 @@ function renderNotes() {
       <div class="stat"><b style="font-size:1.35rem;line-height:1.5rem">${last ? fmtDate(last.date) : '—'}</b><span>Last workout</span></div>
     </div>
     <section class="card stack"><h3>${esc(name)}'s workout notes</h3>
-      ${items.length ? `<ul class="nlist">${items.map(l => `<li><div class="nh"><b>${esc(dayName(l))}</b><span>${esc(weekName(l))} · ${fmtDate(l.date)}</span></div>${l.note ? `<p>${esc(l.note)}</p>` : '<p class="none">Marked done, no note</p>'}</li>`).join('')}</ul>`
+      ${items.length ? `<ul class="nlist">${items.map(l => {
+        const k = String(l.key).split('|')[0], sw = parseSwaps(l.swaps);
+        const bits = [l.effort ? 'Effort ' + l.effort + '/5' : '', l.energy ? 'Energy ' + l.energy + '/5' : ''].filter(Boolean);
+        return `<li><div class="nh"><b>${esc(dayName(l))}</b><span>${esc(weekName(l))} · ${fmtDate(l.date)}</span></div>
+          ${l.note ? `<p>${esc(l.note)}</p>` : '<p class="none">Marked done, no note</p>'}
+          ${bits.length ? `<p class="nmeta">${bits.join(' · ')}</p>` : ''}
+          ${Object.keys(sw).length ? `<p class="nmeta">Swapped: ${esc(swapsText(sw))}</p>` : ''}
+          ${l.reply ? `<div class="reply"><p class="focus-h">Your reply</p><p>${esc(l.reply)}</p></div>` : ''}
+          ${state.features?.replies ? `<button class="linkish" type="button" data-replyopen>${l.reply ? 'Edit reply' : 'Reply'}</button>
+          <form class="replyf" data-k="${esc(k)}" hidden><textarea rows="2" aria-label="Reply to ${esc(name)}" placeholder="Reply to ${esc(name)}">${esc(l.reply || '')}</textarea>
+            <div class="row2"><span class="muted" style="font-size:.8rem">${esc(name)} gets an email and sees it in the app.</span><button class="btn small">Send</button></div></form>` : ''}</li>`;
+      }).join('')}</ul>`
         : `<p class="muted">No workouts marked done yet. Notes show up here as soon as ${esc(name)} saves one.</p>`}
     </section>
   </div>`;
+  app.querySelectorAll('[data-replyopen]').forEach(b => b.addEventListener('click', () => { b.hidden = true; const f = b.nextElementSibling; f.hidden = false; f.querySelector('textarea').focus(); }));
+  app.querySelectorAll('form.replyf').forEach(f => f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = f.querySelector('button'), text = f.querySelector('textarea').value.trim(), who = state.client;
+    btn.disabled = true; btn.textContent = 'Sending…';
+    try {
+      const r = await api('reply', { dayKey: f.dataset.k, text });
+      if (!r.ok) throw new Error(r.error);
+      const d = cacheGet(who);
+      [state.logs, d?.logs].forEach(list => (list || []).forEach(l => { if (String(l.key).startsWith(f.dataset.k + '|')) { l.reply = text; l.replyAt = r.replyAt || new Date().toISOString(); } }));
+      if (d) cachePut(who, d);
+      if (state.client === who) renderNotes();
+    } catch (err) { btn.disabled = false; btn.textContent = 'Try again'; }
+  }));
 }
 
 /* ---------- bottom tabs: Workout, then one per sheet tab, then Progress ---------- */
@@ -754,6 +801,11 @@ function renderToday() {
   const draft = state.coachMode ? null : store.get('draft:' + key, null);
   const savedRow = state.logs.find(l => String(l.key).startsWith(key + '|')) || {};
   const note = draft?.note ?? (savedRow.note || '');
+  const F = state.features || {};
+  // this day's ratings and swaps: the unsent draft on this phone, else what was sent
+  if (state.cur?.key !== key) state.cur = { key, effort: +(draft?.extra?.effort ?? savedRow.effort) || 0, energy: +(draft?.extra?.energy ?? savedRow.energy) || 0, swaps: parseSwaps(draft?.extra?.swaps ?? savedRow.swaps) };
+  const tip = state.coachMode ? '' : replyTipHTML(key);
+  if (savedRow.reply && !state.coachMode) store.set('seen:' + key, savedRow.replyAt || savedRow.reply);
   const warm = warmupFor(day.label);
   const weekName = w => (String(w.label).match(/week\s*\d+/i) || [shortTitle(w.label)])[0].replace(/^week/i, 'Week');
   const dayTitle = titleCase(shortTitle(day.label).replace(/^day\s*\d+\s*—\s*/i, '').split(/\s+·\s+/)[0] || shortTitle(day.label));
@@ -773,7 +825,7 @@ function renderToday() {
   const chip = weekName(week) + ' · ' + (wdOf(day) ? wdOf(day).split(/\s/)[0] : 'Day ' + (di + 1));
   app.innerHTML = `<div class="wk">
   ${state.coachMode ? '' : installTipHTML()}
-  ${replyTipHTML()}
+  ${tip}
   <div class="today-bar">
     ${atHome ? `<p class="eyebrow">${state.home.why === 'today' ? 'Today' : 'Up next'}</p>` : `<button class="back-btn" id="backToday" type="button">‹ ${state.home.why === 'today' ? 'Today' : 'Up next'}</button>`}
     <button class="pick-btn" id="pickBtn" type="button" aria-expanded="${!!state.pickOpen}" aria-controls="pickBox">${esc(chip)}</button>
@@ -811,6 +863,8 @@ function renderToday() {
     <p class="muted" style="font-size:.85rem">${esc(clientName().split(/\s+/)[0])} marks workouts done and writes notes from their own sign-in.</p>
   </section>` : `<section class="finish">
     <h2>${done.has(key) ? 'Workout done ✓' : 'Workout notes'}</h2>
+    ${savedRow.reply ? `<div class="reply"><p class="focus-h">${esc(state.coach)} replied</p><p>${esc(savedRow.reply)}</p></div>` : ''}
+    ${F.ratings ? ratingHTML('effort', 'Effort', '1 easy · 5 all-out') + ratingHTML('energy', 'Energy', '1 low · 5 great') : ''}
     <label class="f"><span class="sr-only">Workout notes</span><textarea id="dayNote" rows="3" ${state.coachMode ? 'readonly' : ''} placeholder="How did it feel? Any pain, wins or questions for ${esc(state.coach)}?">${esc(note)}</textarea></label>
     <button class="btn block" id="saveDay" ${state.coachMode ? 'disabled' : ''}>${done.has(key) ? 'Update' : 'Mark workout done'}</button>
     <p class="save-status" id="saveStatus" role="status">${state.coachMode ? 'Preview: only ' + esc(clientName().split(/\s+/)[0]) + ' can send this.' : draft ? 'Not sent yet' : ''}</p>
@@ -824,8 +878,20 @@ function renderToday() {
   $('#pickBtn').addEventListener('click', () => { state.pickOpen = !state.pickOpen; renderToday(); });
   $('#backToday')?.addEventListener('click', () => { state.sel = { wi: state.home.wi, di: state.home.di }; state.pickOpen = false; renderToday(); });
   wireTips();
+  app.querySelectorAll('[data-swapopen]').forEach(b => b.addEventListener('click', () => { b.hidden = true; b.nextElementSibling.hidden = false; }));
   if (state.coachMode) { state.draftKey = null; return; }
   state.draftKey = key;
+  app.querySelectorAll('[data-swap]').forEach(b => b.addEventListener('click', () => {
+    const name = b.dataset.ex;
+    if (b.dataset.swap) state.cur.swaps[name] = b.dataset.swap; else delete state.cur.swaps[name];
+    keepDraft(); const y = scrollY; renderToday(); scrollTo(0, y);
+    app.querySelector(`details[data-exn="${CSS.escape(name)}"]`)?.setAttribute('open', '');
+  }));
+  app.querySelectorAll('[data-rate]').forEach(b => b.addEventListener('click', () => {
+    const k = b.dataset.rate, v = +b.dataset.v;
+    state.cur[k] = state.cur[k] === v ? 0 : v; keepDraft();
+    b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(+x.dataset.v === state.cur[k])));
+  }));
   $('#saveDay').addEventListener('click', () => saveDay(week, day, key));
 }
 // "Mon 12/14" -> "Mon, Dec 14"; "35–45 min" stays; "STRENGTH" -> "Strength"
@@ -840,17 +906,45 @@ function prettyMeta(b) {
 function exerciseHTML(ex, code) {
   const amt = ex.reps || ex.time;
   const dose = ex.sets && amt ? ex.sets + ' × ' + amt : ex.sets ? ex.sets + ' sets' : amt;
-  const more = ex.notes || ex.plan || ex.links.length;
-  const head = `<span class="code">${esc(code)}</span><span class="nm">${esc(ex.name)}</span><span class="ds">${esc(dose || '')}</span>`;
+  const opts = swapsFor(ex.name), chosen = state.cur?.swaps?.[ex.name], sw = chosen ? opts.find(o => o.swap === chosen) || { swap: chosen, note: '', link: '' } : null;
+  const links = sw ? (sw.link ? [sw.link] : []) : ex.links;
+  const more = ex.notes || ex.plan || ex.links.length || opts.length || sw;
+  const head = `<span class="code">${esc(code)}</span><span class="nm">${esc(sw ? sw.swap : ex.name)}${sw ? `<small class="was">Swapped from ${esc(ex.name)}</small>` : ''}</span><span class="ds">${esc(dose || '')}</span>`;
   if (!more) return `<li class="row"><div class="sum">${head}</div></li>`;
-  return `<li class="row"><details><summary>${head}</summary><div class="more">
-    ${ex.notes ? `<p>${esc(ex.notes)}</p>` : ''}
-    ${ex.plan ? `<p><b>Setup:</b> ${esc(ex.plan)}</p>` : ''}
-    ${ex.links.map((u, j) => `<a class="demo" href="${esc(u)}" target="_blank" rel="noopener">▶ ${ex.links.length > 1 ? 'Demo ' + (j + 1) : 'Watch demo'}</a>`).join('')}
+  const ro = state.coachMode;
+  const swapUI = sw ? (ro ? '' : `<button class="linkish" type="button" data-swap="" data-ex="${esc(ex.name)}">Back to ${esc(ex.name)}</button>`)
+    : opts.length && !ro ? `<button class="demo swap-btn" type="button" data-swapopen>⇄ Swap exercise</button>
+      <div class="swaps" hidden><p class="focus-h">${esc(state.coach)}-approved swaps</p>${opts.map(o => `<button type="button" data-swap="${esc(o.swap)}" data-ex="${esc(ex.name)}">${esc(o.swap)}</button>`).join('')}</div>` : '';
+  return `<li class="row"><details data-exn="${esc(ex.name)}"><summary>${head}</summary><div class="more">
+    ${sw ? (sw.note ? `<p>${esc(sw.note)}</p>` : '') : `${ex.notes ? `<p>${esc(ex.notes)}</p>` : ''}${ex.plan ? `<p><b>Setup:</b> ${esc(ex.plan)}</p>` : ''}`}
+    ${links.map((u, j) => `<a class="demo" href="${esc(u)}" target="_blank" rel="noopener">▶ ${links.length > 1 ? 'Demo ' + (j + 1) : 'Watch demo'}</a>`).join('')}
+    ${swapUI}
   </div></details></li>`;
 }
+// Swaps Izzy approved in the Swaps tab of the Client App sheet. "Goblet squat" also matches "Goblet squat (DB)".
+const normName = t => String(t).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+function swapsFor(name) {
+  const n = normName(name);
+  return (state.swaps || []).filter(o => { const e = normName(o.exercise); return e && (n === e || n.startsWith(e + ' ')); });
+}
+// "Goblet squat → Leg press; Step-up → Split squat" <-> { 'Goblet squat': 'Leg press', ... }
+function parseSwaps(t) {
+  const m = {}; String(t || '').split(/\s*;\s*/).forEach(p => { const [a, b] = p.split(/\s*→\s*/); if (a && b) m[a] = b; }); return m;
+}
+const swapsText = m => Object.entries(m || {}).map(([a, b]) => a + ' → ' + b).join('; ');
+function ratingHTML(k, label, hint) {
+  return `<div class="rate"><div><p class="rl">${label}</p><p class="rh">${hint}</p></div><div class="r5" role="group" aria-label="${label}, 1 to 5">${[1, 2, 3, 4, 5].map(v => `<button type="button" data-rate="${k}" data-v="${v}" aria-pressed="${state.cur?.[k] === v}" ${state.coachMode ? 'disabled' : ''}>${v}</button>`).join('')}</div></div>`;
+}
+function keepDraft() {
+  if (!state.draftKey) return;
+  store.set('draft:' + state.draftKey, collect());
+  if ($('#saveStatus')) $('#saveStatus').textContent = 'Not saved yet';
+}
 function collect() {
-  return { note: $('#dayNote')?.value || '', extra: {} };
+  const c = state.cur || {}, extra = {};
+  if (state.features?.ratings) { extra.effort = c.effort || ''; extra.energy = c.energy || ''; }
+  if (state.features?.swaps) extra.swaps = swapsText(c.swaps);
+  return { note: $('#dayNote')?.value || '', extra };
 }
 async function saveDay(week, day, key) {
   const btn = $('#saveDay'), status = $('#saveStatus');
@@ -866,7 +960,7 @@ async function saveDay(week, day, key) {
     state.logs = state.logs.filter(l => !String(l.key).startsWith(key + '|'));
     state.logs.push({ ...(prev || {}), savedAt: new Date().toISOString(), date, week: week.label, day: day.label, exercise: '(workout done)', set: '', weight: '', reps: '', note, ...c.extra, key: key + '|done' });
     store.del('draft:' + key);
-    store.set('cache', { program: state.program, logs: state.logs, phone: state.phone, coach: state.coach, swaps: state.swaps, features: state.features });
+    saveCache();
     renderToday();
   };
   const cheer = () => { const n = doneKeys().size; return n > wasDone && MILESTONES.includes(n) ? (n === 1 ? ' First workout in the books!' : ` That's ${n} workouts. Milestone reached!`) : ''; };
@@ -1369,10 +1463,65 @@ function installTipHTML() {
   return `<div class="tip" id="installTip"><p><b>Keep this on your home screen</b> so it opens like an app.</p>
     <button class="btn small" type="button" id="installHow">${installEvt ? 'Add' : 'Show me'}</button><button class="x" type="button" id="installX" aria-label="Hide this tip">×</button></div>`;
 }
-function replyTipHTML() { return ''; }
-function remindersOn() { return false; }
-function showReminders() {}
+// Izzy's newest reply the client hasn't opened yet
+function replyTipHTML(current) {
+  const r = state.logs.filter(l => l.reply && String(l.key).split('|')[0] !== current && store.get('seen:' + String(l.key).split('|')[0], '') !== (l.replyAt || l.reply))
+    .sort((a, b) => String(b.replyAt).localeCompare(String(a.replyAt)))[0];
+  if (!r) return '';
+  const name = titleCase(shortTitle(r.day).replace(/^day\s*\d+\s*—\s*/i, '').split(/\s+·\s+/)[0] || shortTitle(r.day));
+  return `<div class="tip"><p><b>${esc(state.coach)} replied</b> to your note on ${esc(name)}.</p><button class="btn small" type="button" data-replygo="${esc(String(r.key).split('|')[0])}">Read</button></div>`;
+}
+function findDay(k) {
+  const W = state.program.weeks;
+  for (let wi = 0; wi < W.length; wi++) for (let di = 0; di < W[wi].days.length; di++) if (dayKey(W[wi], W[wi].days[di]) === k) return { wi, di };
+  return null;
+}
+
+/* ---------- workout reminders by email ---------- */
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const remindersOn = () => !!state.features?.reminders && !state.coachMode;
+function hourLabel(h) { return new Date(2000, 0, 1, h).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); }
+function showReminders() {
+  // default days: the weekdays named in the plan (Mon, Wed, Fri...)
+  const planDays = [...new Set(state.program.weeks.flatMap(w => w.days.map(d => (metaBits(d.label).find(b => /^(mon|tue|wed|thu|fri|sat|sun)/i.test(b)) || '').slice(0, 3))))]
+    .map(d => d && d[0].toUpperCase() + d.slice(1, 3).toLowerCase()).filter(d => WEEKDAYS.includes(d));
+  const r = state.reminder || { on: false, days: planDays.length ? planDays : ['Mon', 'Wed', 'Fri'], hour: 7 };
+  const cur = { on: r.on || !state.reminder, days: new Set(r.days), hour: r.hour };
+  openSheet(`<h2 id="sheetTitle">Workout reminders</h2>
+    <p>A short email on your training days with that day's workout.</p>
+    <label class="switch"><input type="checkbox" id="remOn" ${cur.on ? 'checked' : ''}><span>Email me reminders</span></label>
+    <div class="rem-days" role="group" aria-label="Days">${WEEKDAYS.map(d => `<button type="button" data-day="${d}" aria-pressed="${cur.days.has(d)}">${d}</button>`).join('')}</div>
+    <label class="f">Time<select id="remHour">${[...Array(18).keys()].map(i => i + 5).map(h => `<option value="${h}" ${h === cur.hour ? 'selected' : ''}>${hourLabel(h)}</option>`).join('')}</select></label>
+    <button class="btn block" type="button" id="remSave">Save</button>
+    <p class="save-status" id="remMsg" role="status"></p>`, box => {
+    box.querySelectorAll('[data-day]').forEach(b => b.addEventListener('click', () => {
+      const d = b.dataset.day; cur.days.has(d) ? cur.days.delete(d) : cur.days.add(d); b.setAttribute('aria-pressed', String(cur.days.has(d)));
+    }));
+    box.querySelector('#remSave').addEventListener('click', async () => {
+      const msg = box.querySelector('#remMsg'), btn = box.querySelector('#remSave');
+      const next = { on: box.querySelector('#remOn').checked, days: WEEKDAYS.filter(d => cur.days.has(d)), hour: +box.querySelector('#remHour').value };
+      if (next.on && !next.days.length) { msg.textContent = 'Pick at least one day.'; return; }
+      btn.disabled = true; msg.textContent = 'Saving…';
+      try {
+        const res = await api('setReminder', { ...next, tz: Intl.DateTimeFormat().resolvedOptions().timeZone || '' });
+        if (!res.ok) throw new Error(res.error);
+        state.reminder = next; saveCache();
+        msg.textContent = next.on ? `Done. You'll get an email at ${hourLabel(next.hour)} on ${next.days.join(', ')}.` : 'Reminders are off.';
+        setTimeout(closeSheet, 1600);
+      } catch (e) { btn.disabled = false; msg.textContent = "Couldn't save. Check your connection and try again."; }
+    });
+  });
+}
+function saveCache() {
+  if (state.coachMode) return;
+  store.set('cache', { program: state.program, logs: state.logs, phone: state.phone, coach: state.coach, swaps: state.swaps, features: state.features, reminder: state.reminder });
+}
 function wireTips() {
+  app.querySelectorAll('[data-replygo]').forEach(b => b.addEventListener('click', () => {
+    const at = findDay(b.dataset.replygo); if (!at) return;
+    state.sel = at; renderToday();
+    $('.reply')?.scrollIntoView({ block: 'center' });
+  }));
   $('#installHow')?.addEventListener('click', showInstall);
   $('#installX')?.addEventListener('click', () => { store.set('installTip', 'hidden'); $('#installTip')?.remove(); });
 }
@@ -1407,6 +1556,8 @@ function renderHelp() {
     ['Does my coach see my notes?', `Yes. When you tap Mark workout done, your note goes straight to ${c}. You can edit it and tap Update anytime.`],
     ['What if I have no signal at the gym?', `Your plan is saved on your phone, so it still opens. If you mark a workout done offline, it sends to ${c} on its own once you're back online.`],
     ["My sign-in code didn't arrive.", "Check your spam or promotions folder for an email with \"Your sign-in code\". Codes work for 10 minutes. If it still doesn't come, make sure you're using the email you gave " + c + '.'],
+    ...(state.features?.swaps ? [['The equipment is taken. Can I swap an exercise?', `Tap the exercise. If ${c} has approved a swap for it, you'll see "Swap exercise". Pick one and it's noted for ${c} when you mark the workout done.`]] : []),
+    ...(state.features?.reminders ? [['Can I get reminders?', 'Yes. Tap the menu at the top right, then "Workout reminders". Pick your days and a time, and you\'ll get a short email.']] : []),
     ['How do I put the app on my home screen?', 'Tap the menu at the top right, then "Add to home screen", and follow the steps.']
   ];
   app.innerHTML = `<div class="stack">
@@ -1466,7 +1617,9 @@ function renderProgress() {
     <section class="card stack"><h3>Workouts each week</h3>
       <div class="bars">${upto.map((r, i) => `<div class="bar-row${i === cur ? ' now' : ''}"><span class="bl">${esc(r.label.replace(/\s+[—-].*$/, ''))}</span><span class="track"><span class="fill" style="width:${r.planned ? r.done / r.planned * 100 : 0}%"></span></span><span class="bv">${r.done} of ${r.planned}</span></div>`).join('')}</div>
     </section>
+    ${remindersOn() && !state.reminder?.on ? '<button class="btn ghost block" type="button" id="remLink">Get workout reminders by email</button>' : ''}
   </div>`;
+  $('#remLink')?.addEventListener('click', showReminders);
   drawCalendar();
 }
 // One month at a time: filled days are workouts marked done, small dots are planned workout days.
@@ -1515,7 +1668,7 @@ function demoProgram(who) {
 function demoApi(action, body) {
   if (demoIsCoach() && !['requestCode', 'verifyCode', 'signOut'].includes(action)) {
     if (action === 'clients' || (action === 'program' && !body.client)) return { ok: true, isCoach: true, name: 'Izzy', clients: Object.keys(demoSet()).map(n => ({ name: n, email: n })) };
-    if (action === 'saveDay' || !demoSet()[body.client]) return { ok: false, error: action === 'saveDay' ? 'coach view' : 'no client' };
+    if (action === 'saveDay' || action === 'setReminder' || !demoSet()[body.client]) return { ok: false, error: action === 'saveDay' || action === 'setReminder' ? 'coach view' : 'no client' };
   }
   const who = demoIsCoach() ? body.client : demoWho(), lk = 'demo:logs:' + who;
   const logs = store.get(lk, []);
@@ -1523,15 +1676,19 @@ function demoApi(action, body) {
     case 'requestCode': return { ok: true };
     case 'verifyCode': return body.code === '123456' ? { ok: true, token: 'demo', name: demoIsCoach() ? 'Izzy' : who } : { ok: false };
     case 'signOut': return { ok: true };
-    case 'program': return { ok: true, name: who, coach: 'Izzy', phone: '', program: demoProgram(who) };
+    case 'program': return { ok: true, name: who, coach: 'Izzy', phone: '', program: demoProgram(who), swaps: DEMO_SWAPS, reminder: store.get('demo:rem:' + who, null),
+      features: { swaps: true, ratings: true, replies: true, reminders: true } };
+    case 'setReminder': store.set('demo:rem:' + who, { on: body.on, days: body.days, hour: body.hour }); return { ok: true };
+    case 'reply': { const now = new Date().toISOString(); logs.forEach(l => { if (String(l.key).startsWith(body.dayKey + '|')) { l.reply = body.text; l.replyAt = now; } }); store.set(lk, logs); return { ok: true, replyAt: now }; }
     case 'saveCell': { const ed = store.get('demo:cells:' + who, {}); ed[body.tab + '|' + body.r + '|' + body.c] = body.v; store.set('demo:cells:' + who, ed); return { ok: true, t: body.v }; }
     case 'addRecord': { const rs = store.get('demo:recs:' + who, []); rs.push(body); store.set('demo:recs:' + who, rs); return { ok: true }; }
     case 'logs': return { ok: true, logs };
     case 'saveDay': {
+      const old = logs.find(l => String(l.key).startsWith(body.dayKey + '|')) || {};
       const rest = logs.filter(l => !String(l.key).startsWith(body.dayKey + '|'));
-      const now = new Date().toISOString();
+      const now = new Date().toISOString(), more = { effort: body.effort || '', energy: body.energy || '', swaps: body.swaps || '', reply: old.reply || '', replyAt: old.replyAt || '' };
       body.entries.forEach((e, i) => rest.push({ savedAt: now, date: body.date, week: body.week, day: body.day, exercise: e.exercise, set: e.set, weight: e.weight, reps: e.reps, note: i ? '' : body.note, key: body.dayKey + '|' + e.key }));
-      if (!body.entries.length) rest.push({ savedAt: now, date: body.date, week: body.week, day: body.day, exercise: '(workout done)', note: body.note, key: body.dayKey + '|done' });
+      if (!body.entries.length) rest.push({ savedAt: now, date: body.date, week: body.week, day: body.day, exercise: '(workout done)', note: body.note, ...more, key: body.dayKey + '|done' });
       store.set(lk, rest); return { ok: true };
     }
   }
@@ -1554,6 +1711,11 @@ function demoWeek(n, start) {
 }
 const mon = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; })();
 const cell = t => ({ t, links: [] });
+const DEMO_SWAPS = [
+  { exercise: 'Goblet squat', swap: 'Leg press', link: '', note: 'Feet shoulder-width, lower until hips are level with knees.' },
+  { exercise: 'Goblet squat', swap: 'Box squat', link: '', note: 'Sit back to a box at knee height, stand tall.' },
+  { exercise: 'Step-up', swap: 'Split squat', link: '', note: 'Hold a rail for balance if needed.' }
+];
 const DEMO_PROGRAM = {
   title: "SAMPLE CLIENT'S WORKOUT TRACKER", subtitle: '3 strength days/week • Strength • Confidence', logLabel: 'WEIGHT',
   weeks: [demoWeek(1, mon), demoWeek(2, new Date(mon.getTime() + 7 * 864e5))],

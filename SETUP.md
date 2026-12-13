@@ -22,11 +22,13 @@ Until step 3 below is done, the page runs in **preview mode** with sample data
    `Client App`. Open **Extensions → Apps Script**, delete what is there, paste in all of
    `Code.gs`, and put your mobile number in `IZZY_PHONE` near the top
    (for the "Text Izzy" button), and your own email in `COACH_EMAIL` (for your coach
-   view). Click **Save**.
+   view). Click **Save**. Running `setup` (next step) remembers these, so later versions of
+   the script can be pasted in without filling them in again.
 2. **Create the tabs.** In the Apps Script editor pick `setup` in the function menu and
    click **Run**. Google asks you to approve access to your sheets and to send email
    as you; approve it (choose *Advanced → Go to project* if it warns that the app is
-   unverified, because it is your own script). The sheet now has `Clients` and `Logs` tabs.
+   unverified, because it is your own script). The sheet now has `Clients`, `Logs`, `Swaps`
+   and `Reminders` tabs, and the hourly reminder check is on.
 3. **Publish the script.** Click **Deploy → New deployment**, type **Web app**,
    *Execute as:* **Me**, *Who has access:* **Anyone**. Click **Deploy** and copy the
    web app URL. Put that URL in `API_URL` near the top of the script in
@@ -56,6 +58,25 @@ own sheet and their own logs.
   coach view* to return. You can fill in their Measurements there too. Only the client
   can mark a workout done.
 
+## Swaps, ratings, replies and reminders
+
+- **Exercise swaps:** in the `Swaps` tab, one row per approved swap: the exercise as written in
+  the plan, what to swap it for, and optionally a demo link, a coaching note, and a client email
+  (to offer that swap to one client only). An exercise can have several rows. Clients see
+  "Swap exercise" when they tap it, and the swap shows in your coach view and in the `Swaps`
+  column of `Logs`.
+- **Ratings:** clients can rate effort and energy 1 to 5 when they mark a workout done. You see
+  them under each note in the coach view, and in the `Effort` and `Energy` columns of `Logs`.
+- **Replies:** in the coach view, tap *Reply* under a client's note. They get a short email and
+  see your reply in the app. Set `EMAIL_REPLIES = false` at the top of the script to skip the email.
+- **Reminders:** clients turn them on from the menu (top right → Workout reminders), picking days
+  and a time. Their choices are in the `Reminders` tab. The script checks every hour and sends
+  one email per training day, and skips it if they've already trained that day. Menu
+  **Client App → Send reminders now (test)** runs the check right away.
+
+Email limits: a free Gmail account can send about 100 emails a day from a script, which covers
+sign-in codes, replies and reminders for a few dozen clients.
+
 ## How the portal reads a program sheet
 
 It uses the first tab whose name contains "Workout Tracker" and looks for:
@@ -74,5 +95,7 @@ Clients can type into any box on that page and it saves straight into the same c
 
 ## After changing Code.gs
 
-Apps Script: **Deploy → Manage deployments → edit (pencil) → Version: New version → Deploy**.
-The URL stays the same.
+1. Paste the new code over the old and click **Save**.
+2. Pick `setup` in the function menu and click **Run** (approve if Google asks).
+3. **Deploy → Manage deployments → edit (pencil) → Version: New version → Deploy**.
+   The URL stays the same.

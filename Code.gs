@@ -8,11 +8,23 @@
  * Setup steps are in clients/SETUP.md in the website repository.
  */
 
-// ---- Settings: edit these two lines ----
+// ---- Settings ----
+// Fill these in once and run "setup": they are then remembered, so pasting a newer version of
+// this script later never loses them (blank lines here mean "use the remembered value").
 var IZZY_PHONE = '';          // e.g. '+15185551234'. Powers the "Text Izzy" button.
 var COACH_NAME = 'Izzy';
 var COACH_EMAIL = '';         // your own email. Signing in with it opens the coach view: every client's notes and plan.
-// -----------------------------------------
+var EMAIL_REPLIES = true;     // email a client when you reply to their workout note
+// -------------------
+
+var APP_URL = 'https://app.izzybisceglia.com/';
+
+// The settings above, or the copy remembered by setup.
+function cfg_(name) {
+  var v = { IZZY_PHONE: IZZY_PHONE, COACH_NAME: COACH_NAME, COACH_EMAIL: COACH_EMAIL }[name];
+  if (v) return v;
+  return PropertiesService.getScriptProperties().getProperty('cfg:' + name) || (name === 'COACH_NAME' ? 'Izzy' : '');
+}
 
 var SESSION_DAYS = 120;       // how long a client stays signed in on a device
 var CODE_MINUTES = 10;        // how long an emailed sign-in code works
@@ -21,11 +33,24 @@ function onOpen() {
   SpreadsheetApp.getUi().createMenu('Client App')
     .addItem('Set up tabs', 'setup')
     .addItem('Test a client sheet', 'testClient')
+    .addItem('Send reminders now (test)', 'sendReminders')
     .addToUi();
 }
 
-/** Creates the Clients and Logs tabs if they are missing. */
+var LOG_HEADERS = ['Saved at', 'Client email', 'Workout date', 'Week', 'Day', 'Exercise', 'Set', 'Weight', 'Unit', 'Reps', 'Note', 'Key',
+                   'Effort (1-5)', 'Energy (1-5)', 'Swaps', 'Coach reply', 'Replied at'];
+var LOG_COLS = LOG_HEADERS.length;
+
+/**
+ * Creates the Clients, Logs, Swaps and Reminders tabs if they are missing, remembers the settings
+ * at the top, and turns on the hourly reminder check. Safe to run again anytime.
+ */
 function setup() {
+  var props = PropertiesService.getScriptProperties();
+  ['IZZY_PHONE', 'COACH_NAME', 'COACH_EMAIL'].forEach(function (k) {
+    var v = { IZZY_PHONE: IZZY_PHONE, COACH_NAME: COACH_NAME, COACH_EMAIL: COACH_EMAIL }[k];
+    if (v) props.setProperty('cfg:' + k, v);
+  });
   var ss = SpreadsheetApp.getActive();
   var c = ss.getSheetByName('Clients') || ss.insertSheet('Clients');
   if (c.getLastRow() === 0) {
@@ -34,11 +59,23 @@ function setup() {
     c.getRange('A1:D1').setFontWeight('bold');
   }
   var l = ss.getSheetByName('Logs') || ss.insertSheet('Logs');
-  if (l.getLastRow() === 0) {
-    l.appendRow(['Saved at', 'Client email', 'Workout date', 'Week', 'Day', 'Exercise', 'Set', 'Weight', 'Unit', 'Reps', 'Note', 'Key']);
-    l.setFrozenRows(1);
-    l.getRange('A1:L1').setFontWeight('bold');
+  if (l.getLastRow() === 0) { l.appendRow(LOG_HEADERS); l.setFrozenRows(1); }
+  if (l.getMaxColumns() < LOG_COLS) l.insertColumnsAfter(l.getMaxColumns(), LOG_COLS - l.getMaxColumns());
+  l.getRange(1, 1, 1, LOG_COLS).setValues([LOG_HEADERS]).setFontWeight('bold');
+  var w = ss.getSheetByName('Swaps');
+  if (!w) {
+    w = ss.insertSheet('Swaps');
+    w.appendRow(['Exercise (as written in the plan)', 'Swap with', 'Demo link (optional)', 'Coaching note (optional)', 'Only for this client email (blank = everyone)']);
+    w.setFrozenRows(1); w.getRange('A1:E1').setFontWeight('bold'); w.setColumnWidths(1, 5, 220);
   }
+  var r = ss.getSheetByName('Reminders');
+  if (!r) {
+    r = ss.insertSheet('Reminders');
+    r.appendRow(['Client email', 'On (Y/N)', 'Days', 'Hour (0-23)', 'Time zone', 'Last sent']);
+    r.setFrozenRows(1); r.getRange('A1:F1').setFontWeight('bold');
+  }
+  var has = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'sendReminders'; });
+  if (!has) ScriptApp.newTrigger('sendReminders').timeBased().everyHours(1).create();
 }
 
 /** Checks that every client row's sheet can be read. Results show in the Executions log. */
@@ -82,14 +119,18 @@ function route_(req) {
   if (who.coach) {
     // Coach view: Izzy picks a client and sees exactly what that client sees.
     if (req.action === 'clients' || (req.action === 'program' && !req.client))
-      return { ok: true, isCoach: true, name: COACH_NAME, clients: clientRows_().map(function (c) { return { name: c.name, email: c.email }; }) };
-    if (req.action === 'saveDay') return { ok: false, error: 'coach view' };  // only the client marks a workout done
+      return { ok: true, isCoach: true, name: cfg_('COACH_NAME'), clients: clientRows_().map(function (c) { return { name: c.name, email: c.email }; }) };
+    if (req.action === 'saveDay' || req.action === 'setReminder') return { ok: false, error: 'coach view' };  // only the client does these
+    if (req.action === 'reply') return reply_(req);
     who = findClient_(req.client);
     if (!who) return { ok: false, error: 'no client' };
   }
   switch (req.action) {
     case 'program':
-      return { ok: true, name: who.name, coach: COACH_NAME, phone: IZZY_PHONE, program: readProgram_(who.sheetId) };
+      return { ok: true, name: who.name, coach: cfg_('COACH_NAME'), phone: cfg_('IZZY_PHONE'), program: readProgram_(who.sheetId),
+               swaps: swapsFor_(who.email), reminder: reminderFor_(who.email),
+               features: { swaps: true, ratings: true, replies: true, reminders: true } };
+    case 'setReminder': return setReminder_(who.email, req);
     case 'logs': return { ok: true, logs: readLogs_(who.email) };
     case 'saveDay': return saveDay_(who.email, req);
     case 'saveCell': return saveCell_(who, req);
@@ -122,7 +163,8 @@ function findClient_(email) {
 // The coach (COACH_EMAIL) or an active client.
 function findPerson_(email) {
   email = norm_(email);
-  if (COACH_EMAIL && email === norm_(COACH_EMAIL)) return { coach: true, name: COACH_NAME, email: email };
+  var coach = cfg_('COACH_EMAIL');
+  if (coach && email === norm_(coach)) return { coach: true, name: cfg_('COACH_NAME'), email: email };
   return findClient_(email);
 }
 
@@ -139,9 +181,9 @@ function requestCode_(email) {
       MailApp.sendEmail({
         to: c.email,
         subject: 'Your sign-in code: ' + code,
-        name: COACH_NAME + ' · Bisceglia Performance & Wellness',
+        name: cfg_('COACH_NAME') + ' · Bisceglia Performance & Wellness',
         body: 'Hi ' + (c.name || 'there') + ',\n\nYour code to sign in to your training plan is ' + code +
-              '.\nIt works for ' + CODE_MINUTES + ' minutes.\n\nIf you did not ask for this, you can ignore this email.\n\n' + COACH_NAME
+              '.\nIt works for ' + CODE_MINUTES + ' minutes.\n\nIf you did not ask for this, you can ignore this email.\n\n' + cfg_('COACH_NAME')
       });
     }
   }
@@ -380,46 +422,205 @@ function logSheet_() {
 function readLogs_(email) {
   var sh = logSheet_();
   if (sh.getLastRow() < 2) return [];
-  return sh.getRange(2, 1, sh.getLastRow() - 1, 12).getValues()
+  var cols = Math.min(LOG_COLS, sh.getMaxColumns());
+  return sh.getRange(2, 1, sh.getLastRow() - 1, cols).getValues()
     .filter(function (r) { return norm_(r[1]) === email; })
     .map(function (r) {
       return { savedAt: r[0] instanceof Date ? r[0].toISOString() : String(r[0]),
                date: r[2] instanceof Date ? Utilities.formatDate(r[2], Session.getScriptTimeZone(), 'yyyy-MM-dd') : String(r[2]),
-               week: r[3], day: r[4], exercise: r[5], set: r[6], weight: r[7], unit: r[8], reps: r[9], note: r[10], key: r[11] };
+               week: r[3], day: r[4], exercise: r[5], set: r[6], weight: r[7], unit: r[8], reps: r[9], note: r[10], key: r[11],
+               effort: r[12] || '', energy: r[13] || '', swaps: r[14] || '', reply: r[15] || '',
+               replyAt: r[16] instanceof Date ? r[16].toISOString() : String(r[16] || '') };
     });
+}
+
+function rating_(v) { v = Math.round(Number(v)); return v >= 1 && v <= 5 ? v : ''; }
+function safe_(v, n) {
+  v = String(v == null ? '' : v).slice(0, n);
+  return /^[=+@-]/.test(v) && !/^-?\d/.test(v) ? "'" + v : v;   // never let typed text become a formula
 }
 
 /**
  * Saves one workout day. Replaces anything this client saved before for the same day,
- * so editing and saving again never doubles the log.
+ * so editing and saving again never doubles the log. Izzy's reply is kept.
  */
 function saveDay_(email, req) {
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
     var sh = logSheet_();
+    if (sh.getMaxColumns() < LOG_COLS) setup();
     var dayKey = String(req.dayKey || '');
     if (!dayKey) return { ok: false, error: 'missing day' };
-    var last = sh.getLastRow();
+    var last = sh.getLastRow(), reply = '', replyAt = '';
     if (last >= 2) {
-      var vals = sh.getRange(2, 1, last - 1, 12).getValues();
+      var vals = sh.getRange(2, 1, last - 1, LOG_COLS).getValues();
       for (var i = vals.length - 1; i >= 0; i--) {
-        if (norm_(vals[i][1]) === email && String(vals[i][11]).indexOf(dayKey + '|') === 0) sh.deleteRow(i + 2);
+        if (norm_(vals[i][1]) === email && String(vals[i][11]).indexOf(dayKey + '|') === 0) {
+          if (vals[i][15] && !reply) { reply = vals[i][15]; replyAt = vals[i][16]; }
+          sh.deleteRow(i + 2);
+        }
       }
     }
     var now = new Date();
+    var extra = [rating_(req.effort), rating_(req.energy), safe_(req.swaps, 500), reply, replyAt];
     var rows = (req.entries || []).slice(0, 400).map(function (en) {
       return [now, email, String(req.date || ''), String(req.week || ''), String(req.day || ''),
-              String(en.exercise || '').slice(0, 200), Number(en.set) || '', String(en.weight || '').slice(0, 40),
-              String(en.unit || '').slice(0, 10), String(en.reps || '').slice(0, 40), String(en.note || '').slice(0, 500),
-              dayKey + '|' + String(en.key || '').slice(0, 200)];
+              safe_(en.exercise, 200), Number(en.set) || '', safe_(en.weight, 40),
+              safe_(en.unit, 10), safe_(en.reps, 40), safe_(en.note, 500),
+              dayKey + '|' + String(en.key || '').slice(0, 200), '', '', '', '', ''];
     });
     // a completed day with nothing logged still records that it was done
-    if (!rows.length) rows.push([now, email, String(req.date || ''), String(req.week || ''), String(req.day || ''), '(workout done)', '', '', '', '', String(req.note || '').slice(0, 500), dayKey + '|done']);
-    else if (req.note) rows[0][10] = String(req.note).slice(0, 500);
-    sh.getRange(sh.getLastRow() + 1, 1, rows.length, 12).setValues(rows);
+    if (!rows.length) rows.push([now, email, String(req.date || ''), String(req.week || ''), String(req.day || ''), '(workout done)', '', '', '', '', safe_(req.note, 2000), dayKey + '|done', '', '', '', '', '']);
+    else if (req.note) rows[0][10] = safe_(req.note, 2000);
+    for (var k = 0; k < 5; k++) rows[0][12 + k] = extra[k];
+    sh.getRange(sh.getLastRow() + 1, 1, rows.length, LOG_COLS).setValues(rows);
     return { ok: true, saved: rows.length };
   } finally {
     lock.releaseLock();
   }
+}
+
+// ---------- Izzy replies to a workout note ----------
+
+function reply_(req) {
+  var c = findClient_(req.client);
+  if (!c) return { ok: false, error: 'no client' };
+  var dayKey = String(req.dayKey || ''), text = safe_(String(req.text || '').trim(), 2000);
+  if (!dayKey) return { ok: false, error: 'missing day' };
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  var row = null, now = new Date();
+  try {
+    var sh = logSheet_();
+    if (sh.getMaxColumns() < LOG_COLS) setup();
+    if (sh.getLastRow() < 2) return { ok: false, error: 'not found' };
+    var vals = sh.getRange(2, 1, sh.getLastRow() - 1, LOG_COLS).getValues();
+    for (var i = 0; i < vals.length; i++) {
+      if (norm_(vals[i][1]) === c.email && String(vals[i][11]).indexOf(dayKey + '|') === 0) { row = vals[i]; break; }
+    }
+    if (!row) return { ok: false, error: 'not found' };
+    sh.getRange(i + 2, 16, 1, 2).setValues([[text, text ? now : '']]);
+  } finally { lock.releaseLock(); }
+  if (text && EMAIL_REPLIES) {
+    try {
+      var day = String(row[4]).split(/\s+[•·]\s+/)[0];
+      MailApp.sendEmail({
+        to: c.email,
+        subject: cfg_('COACH_NAME') + ' replied to your workout note',
+        name: cfg_('COACH_NAME') + ' · Bisceglia Performance & Wellness',
+        body: 'Hi ' + (c.name.split(/\s+/)[0] || 'there') + ',\n\n' + cfg_('COACH_NAME') + ' replied to your note on ' + day + ':\n\n"' + text + '"\n\n' +
+              'See it in your plan: ' + APP_URL + '\n\n' + cfg_('COACH_NAME')
+      });
+    } catch (e) {}
+  }
+  return { ok: true, replyAt: text ? now.toISOString() : '' };
+}
+
+// ---------- exercise swaps Izzy approves (Swaps tab) ----------
+
+function swapsFor_(email) {
+  var sh = SpreadsheetApp.getActive().getSheetByName('Swaps');
+  if (!sh || sh.getLastRow() < 2) return [];
+  var rng = sh.getRange(2, 1, sh.getLastRow() - 1, 5);
+  var vals = rng.getDisplayValues(), rich = rng.getRichTextValues();
+  var out = [];
+  vals.forEach(function (r, i) {
+    var only = norm_(r[4]);
+    if (!String(r[0]).trim() || !String(r[1]).trim() || (only && only !== email)) return;
+    var link = String(r[2]).trim();
+    if (!/^https?:\/\//i.test(link)) {
+      var rt = rich[i][2] || rich[i][1];
+      link = rt && rt.getLinkUrl() ? rt.getLinkUrl() : '';
+    }
+    out.push({ exercise: String(r[0]).trim(), swap: String(r[1]).trim(), link: link, note: String(r[3]).trim() });
+  });
+  return out;
+}
+
+// ---------- workout reminders by email (Reminders tab, checked every hour) ----------
+
+var DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+function reminderSheet_() {
+  var sh = SpreadsheetApp.getActive().getSheetByName('Reminders');
+  if (!sh) { setup(); sh = SpreadsheetApp.getActive().getSheetByName('Reminders'); }
+  return sh;
+}
+
+function reminderFor_(email) {
+  var sh = SpreadsheetApp.getActive().getSheetByName('Reminders');
+  if (!sh || sh.getLastRow() < 2) return null;
+  var vals = sh.getRange(2, 1, sh.getLastRow() - 1, 5).getDisplayValues();
+  for (var i = 0; i < vals.length; i++) if (norm_(vals[i][0]) === email) {
+    return { on: /^y/i.test(vals[i][1]), days: String(vals[i][2]).split(/[\s,]+/).filter(function (d) { return DAY_NAMES.indexOf(d) >= 0; }),
+             hour: Number(vals[i][3]) || 0 };
+  }
+  return null;
+}
+
+function setReminder_(email, req) {
+  var days = (req.days || []).filter(function (d) { return DAY_NAMES.indexOf(d) >= 0; });
+  var hour = Math.floor(Number(req.hour));
+  if (!(hour >= 0 && hour <= 23)) return { ok: false, error: 'bad hour' };
+  var tz = String(req.tz || '').slice(0, 60);
+  try { Utilities.formatDate(new Date(), tz, 'H'); } catch (e) { tz = Session.getScriptTimeZone(); }
+  var row = [email, req.on ? 'Y' : 'N', days.join(', '), hour, tz || Session.getScriptTimeZone()];
+  var lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    var sh = reminderSheet_();
+    var n = sh.getLastRow() - 1, at = -1;
+    if (n > 0) sh.getRange(2, 1, n, 1).getValues().forEach(function (r, i) { if (norm_(r[0]) === email) at = i + 2; });
+    if (at > 0) sh.getRange(at, 1, 1, 5).setValues([row]);
+    else sh.getRange(sh.getLastRow() + 1, 1, 1, 5).setValues([row]);
+  } finally { lock.releaseLock(); }
+  return { ok: true };
+}
+
+/** Runs every hour (setup turns this on). Emails each client whose reminder time is now. */
+function sendReminders() {
+  var sh = reminderSheet_();
+  if (sh.getLastRow() < 2) return;
+  var vals = sh.getRange(2, 1, sh.getLastRow() - 1, 6).getValues();
+  var now = new Date();
+  vals.forEach(function (r, i) {
+    var email = norm_(r[0]);
+    if (!email || !/^y/i.test(String(r[1]))) return;
+    var tz = String(r[4] || Session.getScriptTimeZone());
+    var today = Utilities.formatDate(now, tz, 'yyyy-MM-dd');
+    var dow = DAY_NAMES[Number(Utilities.formatDate(now, tz, 'u')) - 1];
+    var hour = Number(Utilities.formatDate(now, tz, 'H'));
+    var days = String(r[2]).split(/[\s,]+/);
+    if (days.indexOf(dow) < 0 || hour !== Number(r[3])) return;
+    var last = r[5] instanceof Date ? Utilities.formatDate(r[5], tz, 'yyyy-MM-dd') : String(r[5]).replace(/^'/, '');
+    if (last === today) return;
+    var c = findClient_(email); if (!c) return;
+    try {
+      var title = todaysWorkout_(c, now, tz);
+      if (title === false) { sh.getRange(i + 2, 6).setValue("'" + today); return; }   // already done today
+      MailApp.sendEmail({
+        to: c.email,
+        subject: title ? "Today's workout: " + title : 'Time to train today',
+        name: cfg_('COACH_NAME') + ' · Bisceglia Performance & Wellness',
+        body: 'Hi ' + (c.name.split(/\s+/)[0] || 'there') + ',\n\n' +
+              (title ? "Today's workout is " + title + '.' : 'Your next workout is ready.') +
+              '\nOpen your plan: ' + APP_URL + '\n\n' + cfg_('COACH_NAME') +
+              '\n\n(To change or stop these reminders, open the app, tap the menu at the top right, then Workout reminders.)'
+      });
+      sh.getRange(i + 2, 6).setValue("'" + today);
+    } catch (e) { Logger.log(email + ': ' + e); }
+  });
+}
+
+// The name of the workout dated today in the client's plan, '' if none is dated today, false if it's already done.
+function todaysWorkout_(c, now, tz) {
+  var md = Number(Utilities.formatDate(now, tz, 'M')) + '/' + Number(Utilities.formatDate(now, tz, 'd'));
+  var re = new RegExp('(^|[^\\d/])0?' + md.replace('/', '/0?') + '(?![\\d/])');
+  var p, found = null;
+  try { p = readProgram_(c.sheetId); } catch (e) { return ''; }
+  p.weeks.forEach(function (w) { w.days.forEach(function (d) { if (!found && re.test(d.label)) found = d; }); });
+  if (!found) return '';
+  var today = Utilities.formatDate(now, tz, 'yyyy-MM-dd');
+  if (readLogs_(c.email).some(function (l) { return l.date === today; })) return false;
+  var name = String(found.label).split(/\s+[•·]\s+/)[0].replace(/^day\s*\d+\s*[—–-]\s*/i, '');
+  return name.charAt(0) + name.slice(1).toLowerCase();
 }
